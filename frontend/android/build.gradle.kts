@@ -19,7 +19,11 @@ subprojects {
     // afterEvaluate is required so this runs AFTER the plugin's own build file
     // has set its compileSdkVersion, allowing us to override it.
     afterEvaluate {
-        extensions.findByType<com.android.build.gradle.LibraryExtension>()?.compileSdk = 35
+        // Only raise compileSdk — never lower it.
+        // keyboard_height_plugin uses 31 (needs >= 34); sqflite_android uses 36 (for BAKLAVA).
+        extensions.findByType<com.android.build.gradle.LibraryExtension>()?.apply {
+            if ((compileSdk ?: 0) < 35) compileSdk = 35
+        }
     }
 }
 subprojects {
