@@ -16,10 +16,10 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
     // Force all library plugins (e.g. keyboard_height_plugin) to use a compileSdk
     // that satisfies androidx.fragment:fragment:1.7.1+ requirement (>= 34).
-    plugins.withId("com.android.library") {
-        extensions.configure<com.android.build.gradle.LibraryExtension> {
-            compileSdk = 35
-        }
+    // afterEvaluate is required so this runs AFTER the plugin's own build file
+    // has set its compileSdkVersion, allowing us to override it.
+    afterEvaluate {
+        extensions.findByType<com.android.build.gradle.LibraryExtension>()?.compileSdk = 35
     }
 }
 subprojects {
