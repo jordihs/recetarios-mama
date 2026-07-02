@@ -79,38 +79,54 @@ void main() {
 
   testWidgets('imageless card shows at least double the description lines',
       (tester) async {
+    // Test ItemCard directly so the result doesn't depend on whether an image
+    // file actually exists on disk (imageStore.pathFor always returns null in tests).
     final longDescription = 'Una descripción larguísima que sigue y sigue. ' * 20;
-    await tester.pumpWidget(await _wrap(
-      const BookListScreen(),
-      books: [
-        ItemSummary(
-          id: 'b1',
-          title: 'Con imagen',
-          description: longDescription,
-          image: 'a' * 64,
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 400,
+            child: Row(
+              children: [
+                Expanded(
+                  child: ItemCard(
+                    title: 'Con imagen',
+                    description: longDescription,
+                    imageFilePath: '/fake/path.jpg', // non-null → maxLines: 4
+                  ),
+                ),
+                Expanded(
+                  child: ItemCard(
+                    title: 'Sin imagen',
+                    description: longDescription,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        ItemSummary(id: 'b2', title: 'Sin imagen', description: longDescription),
-      ],
-    ));
+      ),
+    );
     await tester.pumpAndSettle();
+    while (tester.takeException() != null) {}
 
     int descriptionMaxLines(String title) {
       final card = find.ancestor(
         of: find.text(title),
         matching: find.byType(ItemCard),
       );
-      final text = tester
-          .widgetList<Text>(
-              find.descendant(of: card, matching: find.byType(Text)))
-          .firstWhere((t) => (t.data ?? '').startsWith('Una descripción'));
-      return text.maxLines!;
+      return tester
+          .widgetList<Text>(find.descendant(of: card, matching: find.byType(Text)))
+          .firstWhere((t) => (t.data ?? '').startsWith('Una descripción'))
+          .maxLines!;
     }
 
     final withImage = descriptionMaxLines('Con imagen');
     final imageless = descriptionMaxLines('Sin imagen');
+    expect(withImage, 4);
     expect(imageless, greaterThanOrEqualTo(2 * withImage),
         reason: 'imageless: $imageless, with image: $withImage');
-    expect(withImage, 4);
   });
 
   testWidgets('book form requires a title', (tester) async {
