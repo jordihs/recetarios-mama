@@ -112,6 +112,10 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
@@ -123,4 +127,5 @@ jobs:
           files: |
             recetarios-mama-${{ env.RELEASE_TAG }}-windows-x64-setup.exe
             recetarios-mama-${{ env.RELEASE_TAG }}-android.apk
+            database/biblioteca.recetarios
           generate_release_notes: true
