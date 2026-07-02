@@ -16,7 +16,9 @@ class AppDatabase {
     await Directory(dir).create(recursive: true);
     await Directory(p.join(dir, 'images')).create(recursive: true);
 
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    if (!kIsWeb && !Platform.isIOS) {
+      // Use sqlite3_flutter_libs' custom SQLite (FTS5-enabled) on all native
+      // platforms.  Android's OS-bundled SQLite may lack FTS5 on older devices.
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
