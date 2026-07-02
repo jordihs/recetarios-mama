@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/data/local/legacy_importer.dart';
@@ -17,7 +18,12 @@ Future<void> importLegacyFlow(BuildContext context, WidgetRef ref) async {
   if (file == null || !context.mounted) return;
 
   try {
-    final inspection = await importer.inspect(file.path);
+    // readAsString() handles both real paths and Android content URIs.
+    // baseDir is used to resolve sibling image files; on Android with content
+    // URIs the dirname will be non-navigable and images will simply be missing.
+    final content = await file.readAsString();
+    final baseDir = p.dirname(file.path);
+    final inspection = await importer.inspect(content);
     if (!context.mounted) return;
 
     var onCollision = 'keep_both';
@@ -48,7 +54,7 @@ Future<void> importLegacyFlow(BuildContext context, WidgetRef ref) async {
       onCollision = choice;
     }
 
-    final report = await importer.run(file.path, onCollision);
+    final report = await importer.run(content, baseDir, onCollision);
     ref.invalidate(bookListProvider);
     if (!context.mounted) return;
 

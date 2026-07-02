@@ -36,14 +36,10 @@ class LegacyImporter {
   final LocalRepository _repo;
   final ImageStore _imageStore;
 
-  Map<String, dynamic> _loadDocument(String path) {
-    final file = File(path);
-    if (!file.existsSync()) {
-      throw LegacyImportException('legacy_file_not_found', 'Archivo no encontrado: $path');
-    }
+  Map<String, dynamic> _parseDoc(String content) {
     dynamic data;
     try {
-      data = jsonDecode(file.readAsStringSync(encoding: utf8));
+      data = jsonDecode(content);
     } catch (_) {
       throw LegacyImportException('legacy_invalid_format', 'El archivo no es JSON válido');
     }
@@ -57,17 +53,16 @@ class LegacyImporter {
     return recetario.cast<String, dynamic>();
   }
 
-  Future<Map<String, dynamic>> inspect(String path) async {
-    final doc = _loadDocument(path);
+  Future<Map<String, dynamic>> inspect(String content) async {
+    final doc = _parseDoc(content);
     final title = _cleanText(doc['TITULO']);
     final books = await _repo.listBooks();
     final collision = books.any((b) => b.title == title);
     return {'book_title': title, 'collision': collision};
   }
 
-  Future<LegacyImportReport> run(String path, String onCollision) async {
-    final doc = _loadDocument(path);
-    final baseDir = File(path).parent.path;
+  Future<LegacyImportReport> run(String content, String baseDir, String onCollision) async {
+    final doc = _parseDoc(content);
     final title = _cleanText(doc['TITULO']);
 
     if (onCollision == 'replace') {

@@ -50,8 +50,7 @@ class ArchiveService {
     encoder.closeSync();
   }
 
-  Future<void> importReplace(String sourcePath) async {
-    final bytes = await File(sourcePath).readAsBytes();
+  Future<void> importReplace(Uint8List bytes) async {
     final archive = ZipDecoder().decodeBytes(bytes);
 
     final manifestFile = archive.findFile('library.json');
