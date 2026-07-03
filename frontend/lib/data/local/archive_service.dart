@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
@@ -187,53 +188,111 @@ class ArchiveService {
   // ---------------------------------------------------------------- import helpers
 
   Future<void> _importBooks(Transaction txn, List books) async {
-    for (final bookData in books) {
-      final book = (bookData as Map).cast<String, dynamic>();
+    for (int i = 0; i < books.length; i++) {
+      final book = (books[i] as Map).cast<String, dynamic>();
+      final bookId = (book['id'] as String?) ?? _newId();
       await txn.insert('books', {
-        'id': book['id'],
-        'title': book['title'],
-        'cover_image': book['cover_image'],
+        'id': bookId,
+        'title': book['title'] ?? '',
+        'cover_image': _nullableImage(book['cover_image']),
         'presentation': book['presentation'] ?? '',
         'note': book['note'],
-        'position': book['position'] ?? 0,
+        'position': book['position'] ?? i,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
-      await _importChapters(txn, book['chapters'] as List? ?? []);
+      await _importChapters(
+        txn,
+        (book['chapters'] as List?) ?? [],
+        bookId: bookId,
+      );
     }
   }
 
-  Future<void> _importChapters(Transaction txn, List chapters) async {
-    for (final chData in chapters) {
-      final ch = (chData as Map).cast<String, dynamic>();
+  Future<void> _importChapters(
+    Transaction txn,
+    List chapters, {
+    required String bookId,
+    String? parentChapterId,
+  }) async {
+    for (int i = 0; i < chapters.length; i++) {
+      final ch = (chapters[i] as Map).cast<String, dynamic>();
+      final chId = (ch['id'] as String?) ?? _newId();
       await txn.insert('chapters', {
-        'id': ch['id'],
-        'book_id': ch['book_id'],
-        'parent_chapter_id': ch['parent_chapter_id'],
-        'title': ch['title'],
-        'cover_image': ch['cover_image'],
+        'id': chId,
+        'book_id': (ch['book_id'] as String?) ?? bookId,
+        'parent_chapter_id': (ch['parent_chapter_id'] as String?) ?? parentChapterId,
+        'title': ch['title'] ?? '',
+        'cover_image': _nullableImage(ch['cover_image']),
         'presentation': ch['presentation'] ?? '',
         'note': ch['note'],
-        'position': ch['position'] ?? 0,
+        'position': ch['position'] ?? i,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
-      await _importChapters(txn, ch['chapters'] as List? ?? []);
-      await _importRecipes(txn, ch['recipes'] as List? ?? []);
+      // Accept both 'chapters' (Dart format) and 'children' (legacy Python format).
+      final subchapters =
+          (ch['chapters'] as List?) ?? (ch['children'] as List?) ?? [];
+      await _importChapters(
+        txn,
+        subchapters,
+        bookId: bookId,
+        parentChapterId: chId,
+      );
+      await _importRecipes(txn, ch['recipes'] as List? ?? [], chapterId: chId);
     }
   }
 
-  Future<void> _importRecipes(Transaction txn, List recipes) async {
-    for (final recData in recipes) {
-      final rec = (recData as Map).cast<String, dynamic>();
-      final ingredients = rec['ingredients'];
+  Future<void> _importRecipes(
+    Transaction txn,
+    List recipes, {
+    required String chapterId,
+  }) async {
+    for (int i = 0; i < recipes.length; i++) {
+      final rec = (recipes[i] as Map).cast<String, dynamic>();
       await txn.insert('recipes', {
-        'id': rec['id'],
-        'chapter_id': rec['chapter_id'],
-        'title': rec['title'],
-        'image': rec['image'],
+        'id': (rec['id'] as String?) ?? _newId(),
+        'chapter_id': (rec['chapter_id'] as String?) ?? chapterId,
+        'title': rec['title'] ?? '',
+        'image': _nullableImage(rec['image']),
         'introduction': rec['introduction'] ?? '',
-        'ingredients': ingredients is String ? ingredients : jsonEncode(ingredients),
+        'ingredients': _parseIngredients(rec['ingredients']),
         'preparation': rec['preparation'] ?? '',
         'note': rec['note'],
-        'position': rec['position'] ?? 0,
+        'position': rec['position'] ?? i,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
   }
+
+  // Converts a nullable image field, treating the Python string 'None' as null.
+  static String? _nullableImage(dynamic value) {
+    if (value == null || value == 'None') return null;
+    return value as String;
+  }
+
+  // Returns a valid JSON ingredients string.  Falls back to an empty structure
+  // when the stored value is the old Python repr (e.g. "{'servings': None, ...}").
+  static const _emptyIngredients = '{"servings":null,"groups":[]}';
+
+  static String _parseIngredients(dynamic value) {
+    if (value == null) return _emptyIngredients;
+    if (value is String) {
+      try {
+        jsonDecode(value);
+        return value;
+      } catch (_) {
+        return _emptyIngredients;
+      }
+    }
+    return jsonEncode(value);
+  }
+}
+
+// UUID v4 generator — no external package needed.
+final _rng = Random.secure();
+
+String _newId() {
+  final b = List<int>.generate(16, (_) => _rng.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  String h(int v) => v.toRadixString(16).padLeft(2, '0');
+  return '${h(b[0])}${h(b[1])}${h(b[2])}${h(b[3])}-'
+      '${h(b[4])}${h(b[5])}-${h(b[6])}${h(b[7])}-'
+      '${h(b[8])}${h(b[9])}-${h(b[10])}${h(b[11])}${h(b[12])}${h(b[13])}${h(b[14])}${h(b[15])}';
 }

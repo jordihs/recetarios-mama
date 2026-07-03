@@ -11,6 +11,8 @@ class AppDatabase {
   final Database db;
   final String dataDir;
 
+  static const _version = 2;
+
   static Future<AppDatabase> open() async {
     final dir = await _resolveDataDir();
     await Directory(dir).create(recursive: true);
@@ -26,8 +28,10 @@ class AppDatabase {
     final dbPath = p.join(dir, 'recetarios.db');
     final database = await openDatabase(
       dbPath,
-      version: 1,
+      version: _version,
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
+      onOpen: (db) => db.execute('PRAGMA foreign_keys = ON'),
     );
     return AppDatabase._(database, dir);
   }
@@ -104,23 +108,57 @@ class AppDatabase {
         value TEXT NOT NULL
       )
     ''');
+    // Standalone FTS5 (no content= clause) so cascade-deletes on recipes
+    // do not corrupt the index.  The trigger below keeps them in sync.
     await db.execute('''
       CREATE VIRTUAL TABLE IF NOT EXISTS recipe_fts
-        USING fts5(title, introduction, preparation, note,
-                   content=recipes, content_rowid=rowid)
+        USING fts5(title, introduction, preparation, note)
+    ''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS recipes_fts_after_delete
+      AFTER DELETE ON recipes BEGIN
+        DELETE FROM recipe_fts WHERE rowid = OLD.rowid;
+      END
     ''');
   }
 
-  /// Creates an isolated in-memory database for use in widget/unit tests.
-  static Future<AppDatabase> openInMemory() async {
+  static Future<void> _upgradeSchema(
+      Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // v1 used content=recipes FTS5 which corrupts when cascade-deletes bypass
+      // the manual FTS cleanup.  Replace with a standalone FTS5 table + trigger.
+      await db.execute('DROP TABLE IF EXISTS recipe_fts');
+      await db.execute(
+        'CREATE VIRTUAL TABLE recipe_fts USING fts5(title, introduction, preparation, note)',
+      );
+      await db.execute(
+        'INSERT INTO recipe_fts(rowid, title, introduction, preparation, note) '
+        'SELECT rowid, title, introduction, preparation, note FROM recipes',
+      );
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS recipes_fts_after_delete
+        AFTER DELETE ON recipes BEGIN
+          DELETE FROM recipe_fts WHERE rowid = OLD.rowid;
+        END
+      ''');
+    }
+  }
+
+  /// Creates an isolated in-memory database for unit tests.
+  /// [dataDir] defaults to a system temp path; pass a unique temp directory
+  /// when tests need to write image files (e.g. ArchiveService tests).
+  static Future<AppDatabase> openInMemory({String? dataDir}) async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    final dir = dataDir ?? Directory.systemTemp.path;
+    await Directory(p.join(dir, 'images')).create(recursive: true);
     final database = await openDatabase(
       inMemoryDatabasePath,
-      version: 1,
+      version: _version,
       onCreate: _createSchema,
+      onOpen: (db) => db.execute('PRAGMA foreign_keys = ON'),
     );
-    return AppDatabase._(database, Directory.systemTemp.path);
+    return AppDatabase._(database, dir);
   }
 
   Future<void> close() => db.close();
