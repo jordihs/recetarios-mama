@@ -17,7 +17,7 @@ String _makeJson({
       'TITULO': title,
       if (contenido != null)
         'INTRODUCCION': {'CONTENIDO': contenido},
-      if (chapters != null) 'CAPITULO': chapters,
+      'CAPITULO': ?chapters,
     },
   });
 }
@@ -27,8 +27,8 @@ Map<String, dynamic> _chapter(String name,
     List<Map<String, dynamic>>? subchapters}) {
   return {
     '@attributes': {'nombre': name},
-    if (recipes != null) 'RECETA': recipes,
-    if (subchapters != null) 'CAPITULO': subchapters,
+    'RECETA': ?recipes,
+    'CAPITULO': ?subchapters,
   };
 }
 

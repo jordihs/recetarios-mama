@@ -33,7 +33,7 @@ Uint8List _makeArchive({
     }
   }
 
-  return Uint8List.fromList(ZipEncoder().encode(archive)!);
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
 // A minimal 1×1 white JPEG.
@@ -236,7 +236,7 @@ void main() {
       archive.addFile(ArchiveFile('other.txt', 5,
           Uint8List.fromList(utf8.encode('hello'))));
       final bytes =
-          Uint8List.fromList(ZipEncoder().encode(archive)!);
+          Uint8List.fromList(ZipEncoder().encode(archive));
 
       expect(
         () => fix.archive.importReplace(bytes),
