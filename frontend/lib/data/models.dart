@@ -29,6 +29,23 @@ class ItemSummary {
   final int recipeCount;
 }
 
+/// A favorited recipe, carrying the ids needed to push its real detail route.
+class FavoriteRecipeItem {
+  FavoriteRecipeItem({required this.item, required this.bookId, required this.chapterId});
+
+  final ItemSummary item;
+  final String bookId;
+  final String chapterId;
+}
+
+/// A favorited chapter, carrying the id needed to push its real detail route.
+class FavoriteChapterItem {
+  FavoriteChapterItem({required this.item, required this.bookId});
+
+  final ItemSummary item;
+  final String bookId;
+}
+
 class IngredientGroup {
   IngredientGroup({this.title, List<String>? items}) : items = items ?? [];
 

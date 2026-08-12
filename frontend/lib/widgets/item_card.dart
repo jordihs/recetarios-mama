@@ -13,6 +13,7 @@ class ItemCard extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.compact = false,
+    this.horizontal = false,
   });
 
   final String title;
@@ -24,6 +25,12 @@ class ItemCard extends StatelessWidget {
   /// Compact mode renders title-only rows (recipe list toggle, FR-013).
   final bool compact;
 
+  /// Horizontal mode renders a fixed-height row (thumbnail + title +
+  /// description) instead of the tall grid card. Unlike the grid card, it
+  /// doesn't rely on a bounded height from a fixed-aspect-ratio grid cell,
+  /// so it's the variant to use inside a [ReorderableListView] row.
+  final bool horizontal;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -34,6 +41,65 @@ class ItemCard extends StatelessWidget {
           title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: trailing,
           onTap: onTap,
+        ),
+      );
+    }
+    if (horizontal) {
+      return Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                if (imageFilePath != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.file(
+                      File(imageFilePath!),
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: ColoredBox(
+                          color: Colors.black12,
+                          child: Icon(Icons.broken_image),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (description.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          description,
+                          style: theme.textTheme.bodySmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+          ),
         ),
       );
     }

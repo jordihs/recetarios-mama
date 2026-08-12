@@ -11,6 +11,7 @@ import 'package:recetarios/features/recipes/recipe_actions.dart';
 import 'package:recetarios/features/recipes/recipe_edit_form.dart';
 import 'package:recetarios/features/recipes/recipe_list_section.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
+import 'package:recetarios/widgets/favorite_toggle.dart';
 import 'package:recetarios/widgets/markdown_view.dart';
 
 final recipeDetailProvider = FutureProvider.family<Recipe, String>(
@@ -118,6 +119,7 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
           title: Text(_editing ? (_draft?.title ?? '') : (recipe.value?.title ?? '')),
           actions: [
             if (!_editing && recipe.hasValue) ...[
+              FavoriteToggle(id: widget.recipeId, kind: FavoriteKind.recipe),
               IconButton(
                 tooltip: l10n.print,
                 icon: const Icon(Icons.print),

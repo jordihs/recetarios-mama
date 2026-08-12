@@ -48,6 +48,7 @@
   "removeImage": "Quitar imagen",
   "moveUp": "Subir",
   "moveDown": "Bajar",
+  "reorderHandle": "Arrastrar para reordenar",
   "search": "Buscar",
   "searchHint": "Buscar en todas las recetas…",
   "searchNoResults": "No se han encontrado recetas para «{query}»",
@@ -98,5 +99,10 @@
   "connectingBackend": "Iniciando la aplicación…",
   "backendFailed": "No se ha podido iniciar el servicio de datos. Vuelve a abrir la aplicación.",
   "loading": "Cargando…",
-  "retry": "Reintentar"
+  "retry": "Reintentar",
+  "favorites": "Favoritos",
+  "addToFavorites": "Añadir a favoritos",
+  "removeFromFavorites": "Quitar de favoritos",
+  "noFavoriteRecipes": "Todavía no tienes recetas favoritas.",
+  "noFavoriteChapters": "Todavía no tienes capítulos favoritos."
 }

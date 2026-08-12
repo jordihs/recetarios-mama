@@ -17,6 +17,8 @@ Future<Widget> _wrap(Widget child, {List<ItemSummary>? books}) async {
   return ProviderScope(
     overrides: [
       imageStoreProvider.overrideWithValue(imageStore),
+      favoriteRecipesProvider.overrideWith((ref) async => const []),
+      favoriteChaptersProvider.overrideWith((ref) async => const []),
       if (books != null) bookListProvider.overrideWith((ref) async => books),
     ],
     child: MaterialApp(
@@ -75,6 +77,19 @@ void main() {
     await tester.pumpWidget(await _wrap(const BookListScreen(), books: <ItemSummary>[]));
     await tester.pumpAndSettle();
     expect(find.textContaining('Todavía no hay libros'), findsOneWidget);
+  });
+
+  testWidgets('Favorites card is always shown, even with an empty library', (tester) async {
+    await tester.pumpWidget(await _wrap(const BookListScreen(), books: <ItemSummary>[]));
+    await tester.pumpAndSettle();
+    expect(find.text('Favoritos'), findsOneWidget);
+  });
+
+  testWidgets('Favorites card is shown above the book grid', (tester) async {
+    await tester.pumpWidget(await _wrap(const BookListScreen(), books: _books(2)));
+    await tester.pumpAndSettle();
+    expect(find.text('Favoritos'), findsOneWidget);
+    expect(find.byType(ItemCard), findsNWidgets(2));
   });
 
   testWidgets('imageless card shows at least double the description lines',

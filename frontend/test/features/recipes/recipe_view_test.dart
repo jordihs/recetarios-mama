@@ -17,6 +17,8 @@ Future<Widget> _app(Widget child, {List<ItemSummary>? recipes, Recipe? recipe}) 
   return ProviderScope(
     overrides: [
       imageStoreProvider.overrideWithValue(imageStore),
+      favoriteRecipeIdsProvider.overrideWith((ref) async => <String>{}),
+      favoriteChapterIdsProvider.overrideWith((ref) async => <String>{}),
       if (recipes != null)
         recipeListProvider.overrideWith((ref, chapterId) async => recipes),
       if (recipe != null) recipeDetailProvider.overrideWith((ref, id) async => recipe),

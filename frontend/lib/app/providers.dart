@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:recetarios/data/favorites_repository.dart';
 import 'package:recetarios/data/local/app_database.dart';
 import 'package:recetarios/data/local/archive_service.dart';
 import 'package:recetarios/data/local/image_store.dart';
@@ -7,6 +8,7 @@ import 'package:recetarios/data/local/legacy_importer.dart';
 import 'package:recetarios/data/local/local_repository.dart';
 import 'package:recetarios/data/local/pdf_service.dart';
 import 'package:recetarios/data/local/settings_store.dart';
+import 'package:recetarios/data/models.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>(
   (ref) => throw UnimplementedError('appDatabaseProvider must be overridden at bootstrap'),
@@ -43,4 +45,24 @@ final pdfServiceProvider = Provider<PdfService>(
 
 final legacyImporterProvider = Provider<LegacyImporter>(
   (ref) => LegacyImporter(ref.watch(repositoryProvider), ref.watch(imageStoreProvider)),
+);
+
+final favoritesRepositoryProvider = Provider<FavoritesRepository>(
+  (ref) => FavoritesRepository(ref.watch(repositoryProvider)),
+);
+
+final favoriteRecipesProvider = FutureProvider<List<FavoriteRecipeItem>>(
+  (ref) => ref.watch(favoritesRepositoryProvider).listRecipes(),
+);
+
+final favoriteChaptersProvider = FutureProvider<List<FavoriteChapterItem>>(
+  (ref) => ref.watch(favoritesRepositoryProvider).listChapters(),
+);
+
+final favoriteRecipeIdsProvider = FutureProvider<Set<String>>(
+  (ref) => ref.watch(favoritesRepositoryProvider).recipeIds(),
+);
+
+final favoriteChapterIdsProvider = FutureProvider<Set<String>>(
+  (ref) => ref.watch(favoritesRepositoryProvider).chapterIds(),
 );

@@ -8,6 +8,7 @@ import 'package:recetarios/data/local/image_store.dart';
 import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
+import 'package:recetarios/widgets/favorite_toggle.dart';
 import 'package:recetarios/widgets/item_card.dart';
 import 'package:recetarios/widgets/markdown_view.dart';
 
@@ -62,6 +63,7 @@ class ChapterListScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(parentTitle),
         actions: [
+          if (chapterId != null) FavoriteToggle(id: chapterId!, kind: FavoriteKind.chapter),
           IconButton(
             tooltip: editTooltip,
             icon: const Icon(Icons.edit),
@@ -187,8 +189,14 @@ class _ChapterGrid extends ConsumerWidget {
                   ? null
                   : imageStore.pathFor(items[i].image!),
               onTap: () => context.push('/books/$bookId/chapters/${items[i].id}'),
-              trailing: _ChapterMenu(
-                  item: items[i], index: i, items: items, bookId: bookId, parentId: parentId),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FavoriteToggle(id: items[i].id, kind: FavoriteKind.chapter),
+                  _ChapterMenu(
+                      item: items[i], index: i, items: items, bookId: bookId, parentId: parentId),
+                ],
+              ),
             ),
         ],
       );

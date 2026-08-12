@@ -151,6 +151,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get moveDown => 'Bajar';
 
   @override
+  String get reorderHandle => 'Arrastrar para reordenar';
+
+  @override
   String get search => 'Buscar';
 
   @override
@@ -300,4 +303,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get retry => 'Reintentar';
+
+  @override
+  String get favorites => 'Favoritos';
+
+  @override
+  String get addToFavorites => 'Añadir a favoritos';
+
+  @override
+  String get removeFromFavorites => 'Quitar de favoritos';
+
+  @override
+  String get noFavoriteRecipes => 'Todavía no tienes recetas favoritas.';
+
+  @override
+  String get noFavoriteChapters => 'Todavía no tienes capítulos favoritos.';
 }

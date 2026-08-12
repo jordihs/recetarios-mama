@@ -244,6 +244,84 @@ class LocalRepository {
     await batch.commit(noResult: true);
   }
 
+  // --------------------------------------------------------------- favorites
+
+  Future<List<FavoriteRecipeItem>> listFavoriteRecipes() async {
+    final rows = await _db.rawQuery('''
+      SELECT r.id, r.title, r.image, c.id AS chapter_id, c.book_id
+      FROM favorite_recipes fr
+      JOIN recipes r ON r.id = fr.recipe_id
+      JOIN chapters c ON c.id = r.chapter_id
+      ORDER BY fr.position ASC
+    ''');
+    return rows
+        .map((r) => FavoriteRecipeItem(
+              item: _recipeSummary(r),
+              bookId: r['book_id'] as String,
+              chapterId: r['chapter_id'] as String,
+            ))
+        .toList();
+  }
+
+  Future<List<FavoriteChapterItem>> listFavoriteChapters() async {
+    final rows = await _db.rawQuery('''
+      SELECT c.id, c.title, c.cover_image, c.book_id
+      FROM favorite_chapters fc
+      JOIN chapters c ON c.id = fc.chapter_id
+      ORDER BY fc.position ASC
+    ''');
+    return rows
+        .map((r) => FavoriteChapterItem(item: _chapterSummary(r), bookId: r['book_id'] as String))
+        .toList();
+  }
+
+  Future<Set<String>> favoriteRecipeIds() async {
+    final rows = await _db.query('favorite_recipes', columns: ['recipe_id']);
+    return rows.map((r) => r['recipe_id'] as String).toSet();
+  }
+
+  Future<Set<String>> favoriteChapterIds() async {
+    final rows = await _db.query('favorite_chapters', columns: ['chapter_id']);
+    return rows.map((r) => r['chapter_id'] as String).toSet();
+  }
+
+  Future<void> addFavoriteRecipe(String recipeId) =>
+      _addFavorite('favorite_recipes', 'recipe_id', recipeId);
+
+  Future<void> removeFavoriteRecipe(String recipeId) =>
+      _db.delete('favorite_recipes', where: 'recipe_id = ?', whereArgs: [recipeId]);
+
+  Future<void> addFavoriteChapter(String chapterId) =>
+      _addFavorite('favorite_chapters', 'chapter_id', chapterId);
+
+  Future<void> removeFavoriteChapter(String chapterId) =>
+      _db.delete('favorite_chapters', where: 'chapter_id = ?', whereArgs: [chapterId]);
+
+  // Inserts a new favorite at the top of its list (position 0), shifting
+  // existing rows down. Idempotent: a no-op if already favorited.
+  Future<void> _addFavorite(String table, String idColumn, String id) async {
+    await _db.transaction((txn) async {
+      final existing = await txn.query(table, where: '$idColumn = ?', whereArgs: [id]);
+      if (existing.isNotEmpty) return;
+      await txn.rawUpdate('UPDATE $table SET position = position + 1');
+      await txn.insert(table, {idColumn: id, 'position': 0});
+    });
+  }
+
+  Future<void> reorderFavoriteRecipes(List<String> recipeIds) =>
+      _reorderFavorites('favorite_recipes', 'recipe_id', recipeIds);
+
+  Future<void> reorderFavoriteChapters(List<String> chapterIds) =>
+      _reorderFavorites('favorite_chapters', 'chapter_id', chapterIds);
+
+  Future<void> _reorderFavorites(String table, String idColumn, List<String> ids) async {
+    final batch = _db.batch();
+    for (var i = 0; i < ids.length; i++) {
+      batch.update(table, {'position': i}, where: '$idColumn = ?', whereArgs: [ids[i]]);
+    }
+    await batch.commit(noResult: true);
+  }
+
   // ----------------------------------------------------------------- search
 
   Future<List<SearchResult>> search(String query) async {

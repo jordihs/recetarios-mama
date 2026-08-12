@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:recetarios/data/local/local_repository.dart';
 
 import '../helpers/test_database.dart';
 
@@ -244,6 +245,147 @@ void main() {
       await fix.repo.rebuildFts();
 
       expect(await fix.repo.search('fabada'), isNotEmpty);
+    });
+  });
+
+  // -------------------------------------------------------------- favorites
+
+  group('favorites', () {
+    late String bookId;
+    late String chapterId;
+    setUp(() async {
+      bookId = (await fix.repo.createBook(title: 'Libro')).id;
+      chapterId = (await fix.repo.createChapter(bookId, title: 'Cap')).id;
+    });
+
+    test('listFavoriteRecipes and listFavoriteChapters are empty initially', () async {
+      expect(await fix.repo.listFavoriteRecipes(), isEmpty);
+      expect(await fix.repo.listFavoriteChapters(), isEmpty);
+      expect(await fix.repo.favoriteRecipeIds(), isEmpty);
+      expect(await fix.repo.favoriteChapterIds(), isEmpty);
+    });
+
+    test('addFavoriteRecipe adds it, with navigation ids resolved', () async {
+      final r = await fix.repo.createRecipe(chapterId, {'title': 'Tortilla'});
+      await fix.repo.addFavoriteRecipe(r.id);
+
+      expect(await fix.repo.favoriteRecipeIds(), {r.id});
+      final list = await fix.repo.listFavoriteRecipes();
+      expect(list.length, 1);
+      expect(list.first.item.id, r.id);
+      expect(list.first.chapterId, chapterId);
+      expect(list.first.bookId, bookId);
+    });
+
+    test('addFavoriteChapter adds it, with navigation id resolved', () async {
+      await fix.repo.addFavoriteChapter(chapterId);
+
+      expect(await fix.repo.favoriteChapterIds(), {chapterId});
+      final list = await fix.repo.listFavoriteChapters();
+      expect(list.length, 1);
+      expect(list.first.item.id, chapterId);
+      expect(list.first.bookId, bookId);
+    });
+
+    test('removeFavoriteRecipe removes it', () async {
+      final r = await fix.repo.createRecipe(chapterId, {'title': 'Tortilla'});
+      await fix.repo.addFavoriteRecipe(r.id);
+      await fix.repo.removeFavoriteRecipe(r.id);
+
+      expect(await fix.repo.listFavoriteRecipes(), isEmpty);
+    });
+
+    test('addFavoriteRecipe is idempotent and does not reorder on re-add', () async {
+      final a = await fix.repo.createRecipe(chapterId, {'title': 'A'});
+      final b = await fix.repo.createRecipe(chapterId, {'title': 'B'});
+      await fix.repo.addFavoriteRecipe(a.id);
+      await fix.repo.addFavoriteRecipe(b.id);
+      // Re-adding an already-favorited item must not move it.
+      await fix.repo.addFavoriteRecipe(a.id);
+
+      final list = await fix.repo.listFavoriteRecipes();
+      expect(list.map((f) => f.item.title), orderedEquals(['B', 'A']));
+    });
+
+    test('new favorites are inserted at the top', () async {
+      final a = await fix.repo.createRecipe(chapterId, {'title': 'A'});
+      final b = await fix.repo.createRecipe(chapterId, {'title': 'B'});
+      final c = await fix.repo.createRecipe(chapterId, {'title': 'C'});
+      await fix.repo.addFavoriteRecipe(a.id);
+      await fix.repo.addFavoriteRecipe(b.id);
+      await fix.repo.addFavoriteRecipe(c.id);
+
+      final list = await fix.repo.listFavoriteRecipes();
+      expect(list.map((f) => f.item.title), orderedEquals(['C', 'B', 'A']));
+    });
+
+    test('reorderFavoriteRecipes changes and persists position order', () async {
+      final a = await fix.repo.createRecipe(chapterId, {'title': 'A'});
+      final b = await fix.repo.createRecipe(chapterId, {'title': 'B'});
+      final c = await fix.repo.createRecipe(chapterId, {'title': 'C'});
+      await fix.repo.addFavoriteRecipe(a.id);
+      await fix.repo.addFavoriteRecipe(b.id);
+      await fix.repo.addFavoriteRecipe(c.id);
+
+      await fix.repo.reorderFavoriteRecipes([a.id, b.id, c.id]);
+
+      final list = await fix.repo.listFavoriteRecipes();
+      expect(list.map((f) => f.item.title), orderedEquals(['A', 'B', 'C']));
+    });
+
+    test('reorderFavoriteChapters changes order independently of recipes', () async {
+      final ca = await fix.repo.createChapter(bookId, title: 'CA');
+      final cb = await fix.repo.createChapter(bookId, title: 'CB');
+      await fix.repo.addFavoriteChapter(ca.id);
+      await fix.repo.addFavoriteChapter(cb.id);
+
+      await fix.repo.reorderFavoriteChapters([ca.id, cb.id]);
+
+      final list = await fix.repo.listFavoriteChapters();
+      expect(list.map((f) => f.item.title), orderedEquals(['CA', 'CB']));
+    });
+
+    test('deleting a favorited recipe removes its favorite entry', () async {
+      final r = await fix.repo.createRecipe(chapterId, {'title': 'Tortilla'});
+      await fix.repo.addFavoriteRecipe(r.id);
+
+      await fix.repo.deleteRecipe(r.id);
+
+      expect(await fix.repo.listFavoriteRecipes(), isEmpty);
+    });
+
+    test('deleting a favorited chapter removes its favorite entry', () async {
+      await fix.repo.addFavoriteChapter(chapterId);
+
+      await fix.repo.deleteChapter(chapterId);
+
+      expect(await fix.repo.listFavoriteChapters(), isEmpty);
+    });
+
+    test('reordered positions persist for a fresh repository instance over the same db',
+        () async {
+      final a = await fix.repo.createRecipe(chapterId, {'title': 'A'});
+      final b = await fix.repo.createRecipe(chapterId, {'title': 'B'});
+      await fix.repo.addFavoriteRecipe(a.id);
+      await fix.repo.addFavoriteRecipe(b.id);
+      await fix.repo.reorderFavoriteRecipes([a.id, b.id]);
+
+      // Simulate an app restart: a brand-new LocalRepository over the same
+      // underlying database, with no in-memory state carried over.
+      final restarted = LocalRepository(fix.db);
+      final list = await restarted.listFavoriteRecipes();
+      expect(list.map((f) => f.item.title), orderedEquals(['A', 'B']));
+    });
+
+    test('deleting a book cascades to favorites of its chapters/recipes', () async {
+      final r = await fix.repo.createRecipe(chapterId, {'title': 'Tortilla'});
+      await fix.repo.addFavoriteRecipe(r.id);
+      await fix.repo.addFavoriteChapter(chapterId);
+
+      await fix.repo.deleteBook(bookId);
+
+      expect(await fix.repo.listFavoriteRecipes(), isEmpty);
+      expect(await fix.repo.listFavoriteChapters(), isEmpty);
     });
   });
 }

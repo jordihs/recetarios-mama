@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3_lib;
 
 class AppDatabase {
   AppDatabase._(this.db, this.dataDir);
@@ -11,7 +12,7 @@ class AppDatabase {
   final Database db;
   final String dataDir;
 
-  static const _version = 2;
+  static const _version = 3;
 
   static Future<AppDatabase> open() async {
     final dir = await _resolveDataDir();
@@ -21,6 +22,17 @@ class AppDatabase {
     if (!kIsWeb && !Platform.isIOS) {
       // Use sqlite3_flutter_libs' custom SQLite (FTS5-enabled) on all native
       // platforms.  Android's OS-bundled SQLite may lack FTS5 on older devices.
+      if (Platform.isAndroid) {
+        // sqlite3 on Android needs an explicit, writable temp directory for
+        // anything that spills to a temp b-tree (large transactions, FTS5
+        // index (re)builds, ORDER BY on big result sets). Without this it
+        // fails with SQLITE_IOERR_GETTEMPPATH — which is what breaks the
+        // library import, since it runs inside one big transaction and
+        // rebuilds the FTS index. See sqlite3_flutter_libs README ("Providing
+        // a temporary path").
+        final tempDir = await getTemporaryDirectory();
+        sqlite3_lib.sqlite3.tempDirectory = tempDir.path;
+      }
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
@@ -120,6 +132,24 @@ class AppDatabase {
         DELETE FROM recipe_fts WHERE rowid = OLD.rowid;
       END
     ''');
+    await _createFavoritesTables(db);
+  }
+
+  static Future<void> _createFavoritesTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS favorite_recipes (
+        recipe_id TEXT PRIMARY KEY REFERENCES recipes(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS favorite_chapters (
+        chapter_id TEXT PRIMARY KEY REFERENCES chapters(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    ''');
   }
 
   static Future<void> _upgradeSchema(
@@ -141,6 +171,9 @@ class AppDatabase {
           DELETE FROM recipe_fts WHERE rowid = OLD.rowid;
         END
       ''');
+    }
+    if (oldVersion < 3) {
+      await _createFavoritesTables(db);
     }
   }
 

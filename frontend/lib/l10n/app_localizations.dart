@@ -358,6 +358,12 @@ abstract class AppLocalizations {
   /// **'Bajar'**
   String get moveDown;
 
+  /// No description provided for @reorderHandle.
+  ///
+  /// In es, this message translates to:
+  /// **'Arrastrar para reordenar'**
+  String get reorderHandle;
+
   /// No description provided for @search.
   ///
   /// In es, this message translates to:
@@ -633,6 +639,36 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Reintentar'**
   String get retry;
+
+  /// No description provided for @favorites.
+  ///
+  /// In es, this message translates to:
+  /// **'Favoritos'**
+  String get favorites;
+
+  /// No description provided for @addToFavorites.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir a favoritos'**
+  String get addToFavorites;
+
+  /// No description provided for @removeFromFavorites.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar de favoritos'**
+  String get removeFromFavorites;
+
+  /// No description provided for @noFavoriteRecipes.
+  ///
+  /// In es, this message translates to:
+  /// **'Todavía no tienes recetas favoritas.'**
+  String get noFavoriteRecipes;
+
+  /// No description provided for @noFavoriteChapters.
+  ///
+  /// In es, this message translates to:
+  /// **'Todavía no tienes capítulos favoritos.'**
+  String get noFavoriteChapters;
 }
 
 class _AppLocalizationsDelegate

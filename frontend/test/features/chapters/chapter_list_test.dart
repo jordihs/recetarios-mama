@@ -22,6 +22,8 @@ Future<Widget> _wrap(
   return ProviderScope(
     overrides: [
       imageStoreProvider.overrideWithValue(imageStore),
+      favoriteRecipeIdsProvider.overrideWith((ref) async => <String>{}),
+      favoriteChapterIdsProvider.overrideWith((ref) async => <String>{}),
       chapterListProvider.overrideWith(
         (ref, args) async => chaptersByParent[args.parentId] ?? <ItemSummary>[],
       ),
