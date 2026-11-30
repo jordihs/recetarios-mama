@@ -1,10 +1,10 @@
 # recetarios-mama
 
 A local, offline recipe-book manager: organize cooking recipes into books and
-(nested) chapters, keep a Favorites shortlist, import the legacy JSON family
-recipe collection, search everything, and print — single recipes or whole
-books with cover and index — as PDF. The UI is in Spanish; all code and
-documentation are in English. Current version: **1.4.0**.
+(nested) chapters, keep a Favorites shortlist, back up and restore the whole
+library, search everything, and print single recipes or whole books as PDF.
+The UI is in Spanish; all code and documentation are in English. Current
+version: **1.4.0**.
 
 ## Architecture
 
@@ -19,7 +19,7 @@ process. Since v1.3.0 all domain logic runs in a Dart local data layer
 - **Full-text search** over recipes (standalone FTS5 table kept in sync by
   the repository plus an `AFTER DELETE` trigger).
 - **Library archives** (`.recetarios` ZIP: `library.json` + images) for
-  backup/restore, legacy JSON import, and PDF generation (`pdf` package).
+  backup/restore, and PDF generation (`pdf` package).
 
 Data directory: `%LOCALAPPDATA%\recetarios-mama` on Windows,
 `$XDG_DATA_HOME/recetarios-mama` (or `~/.local/share/...`) on Linux, the app
@@ -39,7 +39,7 @@ The spec-kit feature specs below are frozen history:
 
 | Spec | What | Status |
 |---|---|---|
-| `specs/001`, `specs/002` | Books, chapters, recipes, legacy import, search, PDF (originally with a Python backend) | Implemented |
+| `specs/001`, `specs/002` | Books, chapters, recipes, legacy import, search, PDF (originally with a Python backend) | Implemented; legacy JSON import since retired |
 | `specs/003-content-editing-ordering` | Markdown content model, ordered v2 legacy import, WYSIWYG editor | Implemented; reset flow replaced by a silent wipe of pre-v2 data |
 | `specs/004-dart-local-data-layer` | Python backend replaced by Dart/sqflite (v1.3.0), Android support | Implemented (plan only, outcome noted at its top) |
 | `specs/005-favorites` | Favorites for chapters/recipes, drag-and-drop reordering (v1.4.0) | Implemented; manual walkthrough not recorded |
@@ -86,9 +86,6 @@ release.
 
 ## Data
 
-- `legacy/` — the original family recipe collection (JSON per
-  `legacy/schema/recetarios-schema.json` **v2**, images under `legacy/imgs/`).
-  Read-only input for the legacy importer; v1-shaped documents are rejected.
 - `database/biblioteca.recetarios` — a full library export, used as a golden
   file by `archive_service_test.dart` and as the dataset to restore on a new
   device ("Importar biblioteca").

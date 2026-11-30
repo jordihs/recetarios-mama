@@ -133,7 +133,7 @@ abstract class AppLocalizations {
   /// No description provided for @noBooks.
   ///
   /// In es, this message translates to:
-  /// **'Todavía no hay libros. Crea el primero o importa un recetario antiguo.'**
+  /// **'Todavía no hay libros. Crea el primero o importa una biblioteca.'**
   String get noBooks;
 
   /// No description provided for @chapters.
@@ -399,54 +399,6 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Elegir carpeta'**
   String get chooseFolder;
-
-  /// No description provided for @importLegacy.
-  ///
-  /// In es, this message translates to:
-  /// **'Importar recetario antiguo'**
-  String get importLegacy;
-
-  /// No description provided for @importLegacyCollisionTitle.
-  ///
-  /// In es, this message translates to:
-  /// **'Ya existe un libro con este título'**
-  String get importLegacyCollisionTitle;
-
-  /// No description provided for @importLegacyCollisionBody.
-  ///
-  /// In es, this message translates to:
-  /// **'Ya existe un libro llamado «{title}». ¿Qué quieres hacer?'**
-  String importLegacyCollisionBody(Object title);
-
-  /// No description provided for @replaceExisting.
-  ///
-  /// In es, this message translates to:
-  /// **'Reemplazar el existente'**
-  String get replaceExisting;
-
-  /// No description provided for @keepBoth.
-  ///
-  /// In es, this message translates to:
-  /// **'Conservar ambos'**
-  String get keepBoth;
-
-  /// No description provided for @importReportTitle.
-  ///
-  /// In es, this message translates to:
-  /// **'Importación completada'**
-  String get importReportTitle;
-
-  /// No description provided for @importReportBody.
-  ///
-  /// In es, this message translates to:
-  /// **'Capítulos: {chapters}\nRecetas: {recipes}\nImágenes importadas: {images}'**
-  String importReportBody(Object chapters, Object recipes, Object images);
-
-  /// No description provided for @importReportMissingImages.
-  ///
-  /// In es, this message translates to:
-  /// **'Imágenes no encontradas:'**
-  String get importReportMissingImages;
 
   /// No description provided for @exportLibrary.
   ///

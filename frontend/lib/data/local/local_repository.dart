@@ -162,12 +162,6 @@ class LocalRepository {
   Future<void> deleteChapter(String id) =>
       _db.delete('chapters', where: 'id = ?', whereArgs: [id]);
 
-  Future<void> setChapterCover(String id, String hash) =>
-      _db.update('chapters', {'cover_image': hash}, where: 'id = ?', whereArgs: [id]);
-
-  Future<void> setBookCover(String id, String hash) =>
-      _db.update('books', {'cover_image': hash}, where: 'id = ?', whereArgs: [id]);
-
   Future<void> reorderChapters(String bookId, String? parentChapterId, List<String> ids) async {
     final batch = _db.batch();
     for (var i = 0; i < ids.length; i++) {

@@ -4,7 +4,6 @@ import 'package:recetarios/data/favorites_repository.dart';
 import 'package:recetarios/data/local/app_database.dart';
 import 'package:recetarios/data/local/archive_service.dart';
 import 'package:recetarios/data/local/image_store.dart';
-import 'package:recetarios/data/local/legacy_importer.dart';
 import 'package:recetarios/data/local/local_repository.dart';
 import 'package:recetarios/data/local/pdf_service.dart';
 import 'package:recetarios/data/local/settings_store.dart';
@@ -41,10 +40,6 @@ final pdfServiceProvider = Provider<PdfService>(
     ref.watch(repositoryProvider),
     ref.watch(settingsStoreProvider),
   ),
-);
-
-final legacyImporterProvider = Provider<LegacyImporter>(
-  (ref) => LegacyImporter(ref.watch(repositoryProvider), ref.watch(imageStoreProvider)),
 );
 
 final favoritesRepositoryProvider = Provider<FavoritesRepository>(

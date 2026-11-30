@@ -30,7 +30,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get noBooks =>
-      'Todavía no hay libros. Crea el primero o importa un recetario antiguo.';
+      'Todavía no hay libros. Crea el primero o importa una biblioteca.';
 
   @override
   String get chapters => 'Capítulos';
@@ -172,34 +172,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chooseFolder => 'Elegir carpeta';
-
-  @override
-  String get importLegacy => 'Importar recetario antiguo';
-
-  @override
-  String get importLegacyCollisionTitle => 'Ya existe un libro con este título';
-
-  @override
-  String importLegacyCollisionBody(Object title) {
-    return 'Ya existe un libro llamado «$title». ¿Qué quieres hacer?';
-  }
-
-  @override
-  String get replaceExisting => 'Reemplazar el existente';
-
-  @override
-  String get keepBoth => 'Conservar ambos';
-
-  @override
-  String get importReportTitle => 'Importación completada';
-
-  @override
-  String importReportBody(Object chapters, Object recipes, Object images) {
-    return 'Capítulos: $chapters\nRecetas: $recipes\nImágenes importadas: $images';
-  }
-
-  @override
-  String get importReportMissingImages => 'Imágenes no encontradas:';
 
   @override
   String get exportLibrary => 'Exportar biblioteca';

@@ -8,7 +8,6 @@ import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_actions.dart';
 import 'package:recetarios/features/books/export_book_pdf.dart';
 import 'package:recetarios/features/books/favorites_card.dart';
-import 'package:recetarios/features/transfer/legacy_import_flow.dart';
 import 'package:recetarios/features/transfer/library_transfer_flow.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 import 'package:recetarios/widgets/item_card.dart';
@@ -48,11 +47,6 @@ class BookListScreen extends ConsumerWidget {
               onPressed: () => controller.isOpen ? controller.close() : controller.open(),
             ),
             menuChildren: [
-              MenuItemButton(
-                leadingIcon: const Icon(Icons.upload_file),
-                onPressed: () => importLegacyFlow(context, ref),
-                child: Text(l10n.importLegacy),
-              ),
               MenuItemButton(
                 leadingIcon: const Icon(Icons.archive),
                 onPressed: () => exportLibraryFlow(context, ref),
