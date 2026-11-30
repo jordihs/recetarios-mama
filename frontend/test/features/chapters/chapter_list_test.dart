@@ -4,32 +4,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:recetarios/app/providers.dart';
-import 'package:recetarios/data/api_client.dart';
 import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
 import 'package:recetarios/features/chapters/chapter_list_screen.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 import 'package:recetarios/widgets/item_card.dart';
 
-List<ContentBlock> _paragraphs(List<String> texts) => [
-      for (final text in texts)
-        {
-          'type': 'paragraph',
-          'spans': [
-            {'text': text}
-          ],
-        },
-    ];
+import '../../helpers/test_database.dart';
 
-Widget _wrap(
+Future<Widget> _wrap(
   Widget child, {
   required Map<String?, List<ItemSummary>> chaptersByParent,
-  List<ContentBlock> bookPresentation = const [],
-  List<ContentBlock> chapterPresentation = const [],
-}) {
+  String bookPresentation = '',
+  String chapterPresentation = '',
+}) async {
+  final imageStore = await testImageStore();
   return ProviderScope(
     overrides: [
-      apiClientProvider.overrideWithValue(ApiClient('http://127.0.0.1:9')),
+      imageStoreProvider.overrideWithValue(imageStore),
+      favoriteRecipeIdsProvider.overrideWith((ref) async => <String>{}),
+      favoriteChapterIdsProvider.overrideWith((ref) async => <String>{}),
       chapterListProvider.overrideWith(
         (ref, args) async => chaptersByParent[args.parentId] ?? <ItemSummary>[],
       ),
@@ -65,7 +59,7 @@ Widget _wrap(
 
 void main() {
   testWidgets('book with no chapters shows Spanish empty state', (tester) async {
-    await tester.pumpWidget(_wrap(
+    await tester.pumpWidget(await _wrap(
       const ChapterListScreen(bookId: 'book-1'),
       chaptersByParent: const {},
     ));
@@ -74,7 +68,7 @@ void main() {
   });
 
   testWidgets('top-level chapters render as cards', (tester) async {
-    await tester.pumpWidget(_wrap(
+    await tester.pumpWidget(await _wrap(
       const ChapterListScreen(bookId: 'book-1'),
       chaptersByParent: {
         null: [
@@ -90,7 +84,7 @@ void main() {
   });
 
   testWidgets('nested level lists subchapters of the chapter', (tester) async {
-    await tester.pumpWidget(_wrap(
+    await tester.pumpWidget(await _wrap(
       const ChapterListScreen(bookId: 'book-1', chapterId: 'c1'),
       chaptersByParent: {
         'c1': [ItemSummary(id: 'c1-1', title: 'Preparación')],
@@ -102,11 +96,9 @@ void main() {
   });
 
   testWidgets('book introduction is shown in full above its chapters', (tester) async {
-    final intro = _paragraphs([
-      'Primer párrafo de la introducción del libro.',
-      'Segundo párrafo completo, sin recortar.',
-    ]);
-    await tester.pumpWidget(_wrap(
+    const intro = 'Primer párrafo de la introducción del libro.\n\n'
+        'Segundo párrafo completo, sin recortar.\n';
+    await tester.pumpWidget(await _wrap(
       const ChapterListScreen(bookId: 'book-1'),
       chaptersByParent: {
         null: [ItemSummary(id: 'c1', title: 'Entrantes')],
@@ -115,21 +107,20 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Primer párrafo de la introducción del libro.'), findsOneWidget);
-    expect(find.text('Segundo párrafo completo, sin recortar.'), findsOneWidget);
-    // Edit button for the parent book is available from the full view.
+    expect(find.textContaining('Primer párrafo de la introducción del libro.'), findsOneWidget);
+    expect(find.textContaining('Segundo párrafo completo, sin recortar.'), findsOneWidget);
     expect(find.byTooltip('Editar libro'), findsOneWidget);
   });
 
   testWidgets('chapter introduction is shown in full above its content', (tester) async {
-    await tester.pumpWidget(_wrap(
+    await tester.pumpWidget(await _wrap(
       const ChapterListScreen(bookId: 'book-1', chapterId: 'c1'),
       chaptersByParent: const {},
-      chapterPresentation: _paragraphs(['Introducción completa del capítulo.']),
+      chapterPresentation: 'Introducción completa del capítulo.',
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Introducción completa del capítulo.'), findsOneWidget);
+    expect(find.textContaining('Introducción completa del capítulo.'), findsOneWidget);
     expect(find.byTooltip('Editar capítulo'), findsOneWidget);
   });
 }

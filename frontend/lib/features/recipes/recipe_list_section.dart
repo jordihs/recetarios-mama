@@ -8,20 +8,20 @@ import 'package:recetarios/data/models.dart';
 import 'package:recetarios/data/recipes_repository.dart';
 import 'package:recetarios/features/recipes/recipe_actions.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
+import 'package:recetarios/widgets/favorite_toggle.dart';
 import 'package:recetarios/widgets/item_card.dart';
+import 'package:recetarios/widgets/reorder_handle.dart';
 
-final recipesRepositoryProvider =
-    Provider<RecipesRepository>((ref) => RecipesRepository(ref.watch(apiClientProvider)));
+final recipesRepositoryProvider = Provider<RecipesRepository>(
+  (ref) => RecipesRepository(ref.watch(repositoryProvider)),
+);
 
 final recipeListProvider = FutureProvider.family<List<ItemSummary>, String>(
   (ref, chapterId) => ref.watch(recipesRepositoryProvider).list(chapterId),
 );
 
-/// Display mode toggle: detailed cards vs titles-only (FR-013). Per chapter.
 final titlesOnlyProvider = StateProvider.family<bool, String>((ref, chapterId) => false);
 
-/// Recipe section of a chapter screen: header with display-mode toggle,
-/// then the recipe cards (detailed) or compact title rows.
 class RecipeListSection extends ConsumerWidget {
   const RecipeListSection({super.key, required this.bookId, required this.chapterId});
 
@@ -103,17 +103,28 @@ class _TitleRows extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ListView.builder(
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(12),
       itemCount: items.length,
       itemBuilder: (context, i) => ItemCard(
+        key: ValueKey(items[i].id),
         compact: true,
         title: items[i].title,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FavoriteToggle(id: items[i].id, kind: FavoriteKind.recipe),
+            ReorderHandle(index: i),
+          ],
+        ),
         onTap: () =>
             context.push('/books/$bookId/chapters/$chapterId/recipes/${items[i].id}'),
       ),
+      onReorderItem: (oldIndex, newIndex) =>
+          _reorder(ref, chapterId, items, oldIndex, newIndex),
     );
   }
 }
@@ -127,76 +138,42 @@ class _RecipeGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final api = ref.watch(apiClientProvider);
-    return LayoutBuilder(builder: (context, constraints) {
-      final columns = (constraints.maxWidth / 280).floor().clamp(1, 6);
-      return GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(12),
-        crossAxisCount: columns,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.95,
-        children: [
-          for (var i = 0; i < items.length; i++)
-            ItemCard(
-              title: items[i].title,
-              description: items[i].description,
-              imageUrl: items[i].image == null ? null : api.imageUrl(items[i].image!),
-              onTap: () =>
-                  context.push('/books/$bookId/chapters/$chapterId/recipes/${items[i].id}'),
-              trailing: _RecipeMenu(item: items[i], index: i, items: items, chapterId: chapterId),
-            ),
-        ],
-      );
-    });
+    final imageStore = ref.watch(imageStoreProvider);
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(12),
+      itemCount: items.length,
+      itemBuilder: (context, i) => ItemCard(
+        key: ValueKey(items[i].id),
+        horizontal: true,
+        title: items[i].title,
+        description: items[i].description,
+        imageFilePath: items[i].image == null ? null : imageStore.pathFor(items[i].image!),
+        onTap: () => context.push('/books/$bookId/chapters/$chapterId/recipes/${items[i].id}'),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FavoriteToggle(id: items[i].id, kind: FavoriteKind.recipe),
+            ReorderHandle(index: i),
+          ],
+        ),
+      ),
+      onReorderItem: (oldIndex, newIndex) =>
+          _reorder(ref, chapterId, items, oldIndex, newIndex),
+    );
   }
 }
 
-class _RecipeMenu extends ConsumerWidget {
-  const _RecipeMenu({
-    required this.item,
-    required this.index,
-    required this.items,
-    required this.chapterId,
-  });
-
-  final ItemSummary item;
-  final int index;
-  final List<ItemSummary> items;
-  final String chapterId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    return MenuAnchor(
-      builder: (context, controller, _) => IconButton(
-        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-        icon: const Icon(Icons.more_vert),
-        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-      ),
-      menuChildren: [
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.arrow_upward),
-          onPressed: index == 0 ? null : () => _move(ref, -1),
-          child: Text(l10n.moveUp),
-        ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.arrow_downward),
-          onPressed: index == items.length - 1 ? null : () => _move(ref, 1),
-          child: Text(l10n.moveDown),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _move(WidgetRef ref, int delta) async {
-    final ids = items.map((e) => e.id).toList();
-    final target = index + delta;
-    ids[index] = ids[target];
-    ids[target] = item.id;
-    await ref.read(recipesRepositoryProvider).reorder(chapterId, ids);
-    ref.invalidate(recipeListProvider(chapterId));
-  }
+Future<void> _reorder(
+  WidgetRef ref,
+  String chapterId,
+  List<ItemSummary> items,
+  int oldIndex,
+  int newIndex,
+) async {
+  final ids = reorderedIds(items.map((e) => e.id).toList(), oldIndex, newIndex);
+  await ref.read(recipesRepositoryProvider).reorder(chapterId, ids);
+  ref.invalidate(recipeListProvider(chapterId));
 }

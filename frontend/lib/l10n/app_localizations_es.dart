@@ -151,6 +151,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get moveDown => 'Bajar';
 
   @override
+  String get reorderHandle => 'Arrastrar para reordenar';
+
+  @override
   String get search => 'Buscar';
 
   @override
@@ -243,37 +246,35 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get additionalContent => 'Contenido de presentación adicional';
+  String get content => 'Contenido';
 
   @override
-  String get addParagraph => 'Añadir párrafo';
+  String get editorBold => 'Negrita';
 
   @override
-  String get addHeading => 'Añadir título';
+  String get editorItalic => 'Cursiva';
 
   @override
-  String get addImage => 'Añadir imagen';
+  String get editorH2 => 'Título de sección';
 
   @override
-  String get addImageGroup => 'Añadir grupo de imágenes';
+  String get editorH3 => 'Subtítulo';
 
   @override
-  String get addTable => 'Añadir tabla';
+  String get editorBulletedList => 'Lista';
 
   @override
-  String get caption => 'Pie de foto';
+  String get editorInsertTable => 'Insertar tabla';
 
   @override
-  String get placementRight => 'A la derecha del texto';
+  String get editorInsertImage => 'Insertar imagen';
 
   @override
-  String get placementBlock => 'En bloque';
+  String get editorSource => 'Fuente';
 
   @override
-  String get layoutGrid => 'Cuadrícula';
-
-  @override
-  String get layoutRow => 'Fila';
+  String get editorSourceOnly =>
+      'Este contenido contiene estructuras que solo se pueden editar en modo fuente.';
 
   @override
   String get addGroup => 'Añadir grupo';
@@ -286,15 +287,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get servingsLabel => 'Personas (opcional)';
-
-  @override
-  String get addRow => 'Añadir fila';
-
-  @override
-  String get addColumn => 'Añadir columna';
-
-  @override
-  String get tableTitle => 'Título de la tabla (opcional)';
 
   @override
   String get errorTitle => 'Error';
@@ -311,4 +303,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get retry => 'Reintentar';
+
+  @override
+  String get favorites => 'Favoritos';
+
+  @override
+  String get addToFavorites => 'Añadir a favoritos';
+
+  @override
+  String get removeFromFavorites => 'Quitar de favoritos';
+
+  @override
+  String get noFavoriteRecipes => 'Todavía no tienes recetas favoritas.';
+
+  @override
+  String get noFavoriteChapters => 'Todavía no tienes capítulos favoritos.';
 }

@@ -7,13 +7,15 @@ import 'package:recetarios/data/books_repository.dart';
 import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_actions.dart';
 import 'package:recetarios/features/books/export_book_pdf.dart';
+import 'package:recetarios/features/books/favorites_card.dart';
 import 'package:recetarios/features/transfer/legacy_import_flow.dart';
 import 'package:recetarios/features/transfer/library_transfer_flow.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 import 'package:recetarios/widgets/item_card.dart';
 
-final booksRepositoryProvider =
-    Provider<BooksRepository>((ref) => BooksRepository(ref.watch(apiClientProvider)));
+final booksRepositoryProvider = Provider<BooksRepository>(
+  (ref) => BooksRepository(ref.watch(repositoryProvider)),
+);
 
 final bookListProvider =
     FutureProvider<List<ItemSummary>>((ref) => ref.watch(booksRepositoryProvider).list());
@@ -75,35 +77,44 @@ class BookListScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: Text(l10n.addBook),
       ),
-      body: books.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _ErrorRetry(
-          message: '$error',
-          onRetry: () => ref.invalidate(bookListProvider),
-        ),
-        data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(l10n.noBooks, textAlign: TextAlign.center),
+      body: Column(
+        children: [
+          const FavoritesCard(),
+          Expanded(
+            child: books.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => _ErrorRetry(
+                message: '$error',
+                onRetry: () => ref.invalidate(bookListProvider),
               ),
-            );
-          }
-          final api = ref.watch(apiClientProvider);
-          return ResponsiveCardGrid(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                ItemCard(
-                  title: items[i].title,
-                  description: items[i].description,
-                  imageUrl: items[i].image == null ? null : api.imageUrl(items[i].image!),
-                  onTap: () => context.push('/books/${items[i].id}'),
-                  trailing: _BookMenu(item: items[i], index: i, items: items),
-                ),
-            ],
-          );
-        },
+              data: (items) {
+                if (items.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(l10n.noBooks, textAlign: TextAlign.center),
+                    ),
+                  );
+                }
+                final imageStore = ref.watch(imageStoreProvider);
+                return ResponsiveCardGrid(
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      ItemCard(
+                        title: items[i].title,
+                        description: items[i].description,
+                        imageFilePath: items[i].image == null
+                            ? null
+                            : imageStore.pathFor(items[i].image!),
+                        onTap: () => context.push('/books/${items[i].id}'),
+                        trailing: _BookMenu(item: items[i], index: i, items: items),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

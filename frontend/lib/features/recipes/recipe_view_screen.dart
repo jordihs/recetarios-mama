@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,19 +11,22 @@ import 'package:recetarios/features/recipes/recipe_actions.dart';
 import 'package:recetarios/features/recipes/recipe_edit_form.dart';
 import 'package:recetarios/features/recipes/recipe_list_section.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
-import 'package:recetarios/widgets/block_renderer.dart';
+import 'package:recetarios/widgets/favorite_toggle.dart';
+import 'package:recetarios/widgets/markdown_view.dart';
 
 final recipeDetailProvider = FutureProvider.family<Recipe, String>(
   (ref, id) => ref.watch(recipesRepositoryProvider).get(id),
 );
 
-/// Recipe screen: opens read-only (FR-014), toggles into edit mode (FR-017)
-/// with save / discard-changes buttons (FR-018) and an unsaved-changes
-/// navigation guard (FR-021).
 class RecipeViewScreen extends ConsumerStatefulWidget {
-  const RecipeViewScreen({super.key, required this.recipeId});
+  const RecipeViewScreen({
+    super.key,
+    required this.recipeId,
+    this.startInEditMode = false,
+  });
 
   final String recipeId;
+  final bool startInEditMode;
 
   @override
   ConsumerState<RecipeViewScreen> createState() => _RecipeViewScreenState();
@@ -32,6 +36,13 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
   bool _editing = false;
   bool _dirty = false;
   Recipe? _draft;
+  bool _pendingAutoEdit = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingAutoEdit = widget.startInEditMode;
+  }
 
   Recipe _cloneOf(Recipe recipe) {
     final json = (jsonDecode(jsonEncode(recipe.toJson())) as Map).cast<String, dynamic>();
@@ -51,6 +62,7 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
     final draft = _draft!;
     await ref.read(recipesRepositoryProvider).update(draft.id, draft.toJson());
     ref.invalidate(recipeDetailProvider(widget.recipeId));
+    ref.invalidate(recipeListProvider);
     setState(() {
       _editing = false;
       _draft = null;
@@ -107,6 +119,7 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
           title: Text(_editing ? (_draft?.title ?? '') : (recipe.value?.title ?? '')),
           actions: [
             if (!_editing && recipe.hasValue) ...[
+              FavoriteToggle(id: widget.recipeId, kind: FavoriteKind.recipe),
               IconButton(
                 tooltip: l10n.print,
                 icon: const Icon(Icons.print),
@@ -129,6 +142,12 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Center(child: Text('$error')),
           data: (data) {
+            if (_pendingAutoEdit && !_editing) {
+              _pendingAutoEdit = false;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && !_editing) _startEditing(data);
+              });
+            }
             if (!_editing) return RecipeContentView(recipe: data);
             return Column(
               children: [
@@ -166,7 +185,6 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
   }
 }
 
-/// The read-only recipe body: introduction → ingredients → preparation → note.
 class RecipeContentView extends ConsumerWidget {
   const RecipeContentView({super.key, required this.recipe});
 
@@ -175,7 +193,7 @@ class RecipeContentView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final api = ref.watch(apiClientProvider);
+    final imageStore = ref.watch(imageStoreProvider);
     final theme = Theme.of(context);
 
     return SingleChildScrollView(
@@ -188,16 +206,23 @@ class RecipeContentView extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (recipe.image != null)
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.network(api.imageUrl(recipe.image!),
-                          height: 260, fit: BoxFit.cover),
-                    ),
-                  ),
+                  Builder(builder: (context) {
+                    final filePath = imageStore.pathFor(recipe.image!);
+                    if (filePath == null) return const SizedBox.shrink();
+                    return Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(
+                          File(filePath),
+                          height: 260,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    );
+                  }),
                 if (recipe.introduction.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  BlockRenderer(blocks: recipe.introduction, api: api),
+                  MarkdownView(markdown: recipe.introduction, imageStore: imageStore),
                 ],
                 const SizedBox(height: 16),
                 Text(l10n.ingredients, style: theme.textTheme.titleLarge),
@@ -239,7 +264,7 @@ class RecipeContentView extends ConsumerWidget {
                 const SizedBox(height: 16),
                 Text(l10n.preparation, style: theme.textTheme.titleLarge),
                 const SizedBox(height: 8),
-                BlockRenderer(blocks: recipe.preparation, api: api),
+                MarkdownView(markdown: recipe.preparation, imageStore: imageStore),
                 if (recipe.note != null && recipe.note!.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Card(

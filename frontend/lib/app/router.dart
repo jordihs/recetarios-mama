@@ -4,6 +4,7 @@ import 'package:recetarios/features/books/book_form_screen.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
 import 'package:recetarios/features/chapters/chapter_form_screen.dart';
 import 'package:recetarios/features/chapters/chapter_list_screen.dart';
+import 'package:recetarios/features/favorites/favorites_screen.dart';
 import 'package:recetarios/features/recipes/recipe_list_section.dart';
 import 'package:recetarios/features/recipes/recipe_view_screen.dart';
 import 'package:recetarios/features/search/search_screen.dart';
@@ -11,16 +12,23 @@ import 'package:recetarios/features/settings/settings_screen.dart';
 
 /// Route map (research R9):
 ///   /books                                  book list (home)
+///   /favorites                              favorites (recipes/chapters tabs)
 ///   /books/new, /books/:bookId/edit         book form
 ///   /books/:bookId                          top-level chapter list
 ///   /books/:bookId/chapters/:chapterId      chapter (subchapters + recipes)
 ///   .../recipes/:recipeId                   recipe view
 /// Remaining routes are added by their feature phases.
+///
+/// Favorites always pushes an item's real hierarchical route (never a
+/// favorites-specific alias), so back-navigation resolves to the Favorites
+/// screen for free via go_router's push stack (spec 005 research.md R1) —
+/// no custom navigation override is needed.
 GoRouter buildRouter() {
   return GoRouter(
     initialLocation: '/books',
     routes: [
       GoRoute(path: '/books', builder: (context, state) => const BookListScreen()),
+      GoRoute(path: '/favorites', builder: (context, state) => const FavoritesScreen()),
       GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
       GoRoute(path: '/search', builder: (context, state) => const SearchScreen()),
       GoRoute(path: '/books/new', builder: (context, state) => const BookFormScreen()),
@@ -61,8 +69,10 @@ GoRouter buildRouter() {
       ),
       GoRoute(
         path: '/books/:bookId/chapters/:chapterId/recipes/:recipeId',
-        builder: (context, state) =>
-            RecipeViewScreen(recipeId: state.pathParameters['recipeId']!),
+        builder: (context, state) => RecipeViewScreen(
+          recipeId: state.pathParameters['recipeId']!,
+          startInEditMode: state.uri.queryParameters['edit'] == 'true',
+        ),
       ),
     ],
   );
