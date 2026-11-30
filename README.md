@@ -31,7 +31,11 @@ preparation) is stored as **markdown** (CommonMark + GFM tables; images as
 WYSIWYG editor (appflowy_editor with an unobtrusive raw-source view), search,
 list descriptions, and PDF output.
 
-## Features and their history
+## Specs
+
+Spec-driven development uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) (CLI: `npm install -g @fission-ai/openspec`). The current behavior of each capability is in `openspec/specs/`, in-flight changes in `openspec/changes/`, and project-wide constraints in `openspec/config.yaml`. Known gaps between the app and earlier intentions are listed in the baseline change's `design.md`.
+
+The spec-kit feature specs below are frozen history:
 
 | Spec | What | Status |
 |---|---|---|
@@ -40,8 +44,8 @@ list descriptions, and PDF output.
 | `specs/004-dart-local-data-layer` | Python backend replaced by Dart/sqflite (v1.3.0), Android support | Implemented (plan only, outcome noted at its top) |
 | `specs/005-favorites` | Favorites for chapters/recipes, drag-and-drop reordering (v1.4.0) | Implemented; manual walkthrough not recorded |
 
-Each spec has a "Post-implementation changes" note where the shipped code
-differs from what was specified.
+Each has a "Post-implementation changes" note where the shipped code differs
+from what was specified.
 
 ## Development
 

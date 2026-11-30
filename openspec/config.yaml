@@ -1,0 +1,20 @@
+schema: spec-driven
+
+# Project constraints carried over from the spec-kit constitution
+# (.specify/memory/constitution.md, retired 2026-11-30).
+context: |
+  Write all OpenSpec artifacts, code and code comments in English.
+  All user-facing UI text and messages are in Spanish (frontend/l10n/app_es.arb).
+  Single-user, offline app: no accounts, no network services, no concurrent access to the database.
+  Targets Windows, Linux and Android from one Flutter codebase; designs must work on all three
+  (Android quirks: content URIs from file pickers, sqlite3 temp directory, app-private storage).
+  Every change includes automated tests for its core logic. Widget tests override Riverpod
+  providers with fake data; real-database tests are plain unit tests. Run the suite with
+  `flutter test --concurrency=1`.
+  Prefer the simplest design that meets current requirements (YAGNI); avoid niche dependencies.
+  Historical feature specs from the spec-kit era live in specs/ (read-only).
+
+rules:
+  tasks:
+    - Include a task to run `flutter analyze` and `flutter test --concurrency=1`
+    - Include a task to update README.md when build, release or architecture changes

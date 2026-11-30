@@ -1,9 +1,9 @@
-<!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan:
-`specs/005-favorites/plan.md` (with `research.md`, `data-model.md`,
-`contracts/favorites-repository.md`, and `quickstart.md` in the same
-directory). Baseline architecture: `specs/004-dart-local-data-layer/plan.md`
-(Dart/sqflite local data layer, no backend) and `specs/003-content-editing-ordering/plan.md`
-(markdown content model, editor).
-<!-- SPECKIT END -->
+This project uses OpenSpec for spec-driven development.
+
+- Current behavior: `openspec/specs/<capability>/spec.md` (`openspec list --specs`).
+- In-flight work: `openspec/changes/` (`openspec list`); start new work with the
+  `openspec-propose` skill, implement with `openspec-apply-change`, finish with
+  `openspec-archive-change`.
+- Project constraints for artifacts: `openspec/config.yaml`.
+- Architecture, build and release: `README.md`. Historical spec-kit features
+  (001–005, read-only): `specs/`.
