@@ -2,7 +2,7 @@
 
 - [x] 1.1 PDF spike: generate a recipe PDF uncompressed with an accented title; confirm page count and literal text (incl. á, ñ) can be read from the file. Record result in design.md D4
 - [x] 1.2 Android picker spike: check Patrol compatibility with this Flutter version and whether it can pick a file from the Android document picker in an emulator. Record adopt / manual-only in design.md D5
-- [ ] 1.3 Confirm `flutter test integration_test -d windows` runs on a GitHub `windows-latest` runner (plugin symlinks / Developer Mode)
+- [x] 1.3 Confirm `flutter test integration_test -d windows` runs on a GitHub `windows-latest` runner (plugin symlinks / Developer Mode) — passes; CI pinned to Flutter 3.44.1 (3.50.1 analyzer fails on this code)
 
 ## 2. Seams (no behavior change)
 
