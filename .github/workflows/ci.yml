@@ -19,6 +19,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned to the version used for development; upgrade deliberately.
+          flutter-version: 3.44.1
       - name: Dependencies
         run: flutter pub get
       - name: Analyze
@@ -37,6 +39,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned to the version used for development; upgrade deliberately.
+          flutter-version: 3.44.1
       - name: Dependencies
         run: flutter pub get
       - name: Integration tests
@@ -64,6 +68,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned to the version used for development; upgrade deliberately.
+          flutter-version: 3.44.1
       - name: Dependencies
         working-directory: frontend
         run: |
