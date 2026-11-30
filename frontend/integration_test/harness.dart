@@ -24,12 +24,16 @@ class AppHarness {
   AppDatabase? _db;
 
   /// Creates a fresh data folder under the system temp directory and starts
-  /// the app on it.
-  static Future<AppHarness> start(WidgetTester tester) async {
+  /// the app on it. With [realPlatform] the OS dialogs are left in place
+  /// (Android tests driving the real document picker with Patrol); [platform]
+  /// is then an unused fake.
+  static Future<AppHarness> start(WidgetTester tester, {bool realPlatform = false}) async {
     final dir = await Directory.systemTemp.createTemp('recetarios_e2e_');
     // Guard: never run against anything but a temp folder.
     assert(p.isWithin(Directory.systemTemp.path, dir.path));
-    final h = AppHarness._(tester, dir.path, FakePlatformServices().install());
+    final fake = FakePlatformServices();
+    if (!realPlatform) fake.install();
+    final h = AppHarness._(tester, dir.path, fake);
     addTearDown(h._dispose);
     await h._boot();
     return h;
