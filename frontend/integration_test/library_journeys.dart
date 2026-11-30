@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:integration_test/integration_test.dart';
 
 import 'package:recetarios/widgets/markdown_editor.dart';
 
@@ -14,7 +13,6 @@ import 'harness.dart';
 Uint8List _png() => img.encodePng(img.Image(width: 8, height: 8));
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   Finder cardOf(String title) =>
       find.ancestor(of: find.text(title), matching: find.byType(Card)).first;

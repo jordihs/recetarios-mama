@@ -24,9 +24,9 @@
 - [x] 4.1 Replace the stale `app_test.dart`; add a harness: temp data folder per journey, `bootstrap` with fakes, restart helper
 - [x] 4.2 Library journey: app start, create book, add subchapter, new recipe opens in edit mode, change recipe image, remove cover image, content round-trip, reorder books/chapters/recipes (drag) across a restart, delete chapter (and cancel), check favorites and search afterwards
 - [x] 4.3 Favorites journey: favorite/unfavorite from list and detail, new favorite on top, drag to reorder across a restart, back from a deep recipe keeps scroll position, drill down from a favorite chapter, delete a favorite recipe (spec 005 T028/T032 equivalent)
-- [ ] 4.4 Backup journey: export via fake save location, confirmed and cancelled restore
-- [ ] 4.5 PDF journey: change PDF folder (+ restart), print recipe with options, cancel writes no file, book export records an open request
-- [ ] 4.6 Search journey: open a result
+- [x] 4.4 Backup journey: export via fake save location, confirmed and cancelled restore
+- [x] 4.5 PDF journey: change PDF folder (+ restart), print recipe with options, cancel writes no file, book export records an open request
+- [x] 4.6 Search journey: open a result
 
 ## 5. Android emulator suite
 

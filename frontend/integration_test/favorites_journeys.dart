@@ -2,12 +2,10 @@
 // walkthrough tasks T028/T032 of spec 005).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
 
 import 'harness.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   Finder heartIn(String title) => find.descendant(
         of: find.ancestor(of: find.text(title), matching: find.byType(Card)).first,
