@@ -118,3 +118,17 @@ Baseline: 82 tests at commit `37d429e`. One row per scenario in `openspec/specs/
 ## Summary
 
 70 scenarios: 20 Yes, 19 Partial, 31 No. After this change: 69 automated, 1 conditional (Android document picker: Patrol if the spike succeeds, otherwise manual-only).
+
+## Final state (after implementation)
+
+All 70 scenarios now have an automated test. Tests are named `'<capability>: <scenario>'`, so `grep -r "favorites: Drag to reorder" frontend` finds the test for that scenario.
+
+| Layer | Where | Run with |
+|---|---|---|
+| Unit | `frontend/test/data/acceptance_unit_test.dart` (+ existing `test/data/*`) | `flutter test --concurrency=1` |
+| PDF | `frontend/test/data/pdf_service_test.dart` | same |
+| Widget | `frontend/test/widgets/acceptance_widget_test.dart` (+ existing `test/features/*`, `test/widgets/*`) | same |
+| Integration (Windows) | `frontend/integration_test/*_journeys.dart`, entry point `app_test.dart` | `flutter test integration_test -d windows` |
+| Android (Patrol) | `frontend/patrol_test/android_test.dart` | `patrol test -t patrol_test/android_test.dart` (emulator/device, library file pushed to Downloads) |
+
+Differences from the targets above: "Editor tooltips" was already covered; "GIF cover" is covered at unit level only (format detection and storage), not through the UI; "Image inside a table cell" was reworded in the spec (see the delta) and is tested through the table dialog.

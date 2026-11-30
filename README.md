@@ -63,6 +63,39 @@ flutter run -d windows
 Run the test suite serialized (`--concurrency=1`): with parallel test
 isolates the sqflite FFI global factory is contended and the run can hang.
 
+### Test layers
+
+Every scenario in `openspec/specs/` has an automated test named
+`'<capability>: <scenario>'` (see the scenario inventory in
+`openspec/changes/…automated-acceptance-tests/inventory.md`).
+
+- **Unit, PDF and widget tests** (`frontend/test/`): `flutter test --concurrency=1`.
+  Widget tests fake their data with Riverpod overrides; they must not touch
+  the real database (FakeAsync deadlocks on the SQLite FFI isolate).
+- **End-to-end on Windows** (`frontend/integration_test/`): the real app on a
+  throwaway data folder, with OS dialogs replaced by `FakePlatformServices`.
+  Never touches your real library.
+
+  ```powershell
+  cd frontend; flutter test integration_test -d windows
+  ```
+
+  All journeys run from `app_test.dart`; on Windows, Flutter can only launch
+  the app once per run, so don't add more `*_test.dart` files there.
+- **Android** (`frontend/patrol_test/`, [Patrol](https://patrol.leancode.co)):
+  drives Android's real document picker. Needs a running x86_64 emulator
+  (API 34) or a device, and `patrol_cli` (`dart pub global activate patrol_cli`).
+
+  ```powershell
+  adb push database/biblioteca.recetarios /sdcard/Download/
+  cd frontend; $env:PATROL_ANALYTICS_ENABLED = "false"; patrol test -t patrol_test/android_test.dart
+  ```
+
+If Android builds fail with "Unable to establish loopback connection", Java
+can't create its socket files in `%TEMP%` on that machine: set
+`$env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:\Temp\jx"` (create the
+folder first) and run `android\gradlew --stop` before building.
+
 ## Building
 
 ```powershell

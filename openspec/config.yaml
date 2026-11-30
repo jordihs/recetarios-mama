@@ -16,6 +16,6 @@ context: |
 
 rules:
   tasks:
-    - For each new or modified spec scenario, include a task to write its automated test, naming the layer (unit, widget, PDF, integration on Windows, or Android/Patrol) and the test named '<capability>: <scenario>'; if it truly cannot be automated, write "manual-only: <reason>" instead
-    - Include a task to run `flutter analyze` and `flutter test --concurrency=1`, plus `flutter test integration_test -d windows` when screens or flows change
+    - "For each new or modified spec scenario, include a task to write its automated test, naming the layer (unit, widget, PDF, integration on Windows, or Android/Patrol) and the test named '<capability>: <scenario>'; if it truly cannot be automated, write 'manual-only: <reason>' instead"
+    - "Include a task to run `flutter analyze` and `flutter test --concurrency=1`, plus `flutter test integration_test -d windows` when screens or flows change"
     - Include a task to update README.md when build, release or architecture changes
