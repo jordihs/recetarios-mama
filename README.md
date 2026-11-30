@@ -67,7 +67,7 @@ isolates the sqflite FFI global factory is contended and the run can hang.
 
 Every scenario in `openspec/specs/` has an automated test named
 `'<capability>: <scenario>'` (see the scenario inventory in
-`openspec/changes/…automated-acceptance-tests/inventory.md`).
+`openspec/changes/archive/2026-11-30-automated-acceptance-tests/inventory.md`).
 
 - **Unit, PDF and widget tests** (`frontend/test/`): `flutter test --concurrency=1`.
   Widget tests fake their data with Riverpod overrides; they must not touch

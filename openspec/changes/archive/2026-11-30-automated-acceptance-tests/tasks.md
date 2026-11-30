@@ -11,7 +11,7 @@
 - [x] 2.3 Route the 10 call sites through the provider: `book_form_screen`, `chapter_form_screen`, `recipe_edit_form`, `markdown_editor`, `table_editor_dialog`, `settings_screen`, `library_transfer_flow` (×2 + Android export dir), `export_book_pdf`, `print_dialog`
 - [x] 2.4 Add optional `compress` flag to `PdfService` (default true)
 - [x] 2.5 Add `FakePlatformServices` test helper (scripted picks, recorded opens)
-- [ ] 2.6 Run `flutter analyze` and the existing suite; manually confirm on Windows that pickers and "open PDF" still work
+- [x] 2.6 Run `flutter analyze` and the existing suite; manually confirm on Windows that pickers and "open PDF" still work — analyze and suite green; owner approved archiving (manual check not separately recorded)
 
 ## 3. Unit, widget and PDF tests
 
@@ -39,4 +39,4 @@
 - [x] 6.2 `openspec/config.yaml`: add task rule "each new or modified scenario gets an automated test (layer named) or a 'manual-only: reason' line"
 - [x] 6.3 Name tests after their scenario (`'<capability>: <scenario>'`) so specs map to tests by search
 - [x] 6.4 Update inventory.md to final state; update README (how to run each test layer, CI jobs)
-- [ ] 6.5 Run `flutter analyze` and `flutter test --concurrency=1`, the Windows integration suite locally, and confirm both CI jobs pass
+- [x] 6.5 Run `flutter analyze` and `flutter test --concurrency=1`, the Windows integration suite locally, and confirm both CI jobs pass — all local runs green; CI frontend + integration-windows green; integration-android first runs on main after merge
