@@ -79,6 +79,16 @@ void main() {
     expect(find.textContaining('Todavía no hay libros'), findsOneWidget);
   });
 
+  testWidgets('overflow menu offers library export/import but no legacy import', (tester) async {
+    await tester.pumpWidget(await _wrap(const BookListScreen(), books: _books(1)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.more_vert)));
+    await tester.pumpAndSettle();
+    expect(find.text('Exportar biblioteca'), findsOneWidget);
+    expect(find.text('Importar biblioteca'), findsOneWidget);
+    expect(find.textContaining('recetario antiguo'), findsNothing);
+  });
+
   testWidgets('Favorites card is always shown, even with an empty library', (tester) async {
     await tester.pumpWidget(await _wrap(const BookListScreen(), books: <ItemSummary>[]));
     await tester.pumpAndSettle();

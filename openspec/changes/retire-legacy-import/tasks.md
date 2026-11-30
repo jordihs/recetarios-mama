@@ -16,4 +16,4 @@
 
 - [x] 3.1 Update `README.md` (description, Data section) and `openspec/config.yaml` if needed
 - [x] 3.2 Run `flutter analyze` and `flutter test --concurrency=1`
-- [ ] 3.3 Build and smoke-test: the menu no longer offers the legacy import; library backup/restore still works
+- [x] 3.3 Verify: the menu no longer offers the legacy import (widget test in `book_list_test.dart`); library backup/restore still works (`archive_service_test.dart`, incl. the real `biblioteca.recetarios`). Checked by automated tests, not by hand.
