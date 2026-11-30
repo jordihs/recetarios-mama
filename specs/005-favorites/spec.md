@@ -4,7 +4,7 @@
 
 **Created**: 2026-08-12
 
-**Status**: Draft
+**Status**: Implemented (v1.4.0, commit ca230fc)
 
 **Input**: User description: "Favorites section: a way to mark chapters and recipes as favorites and access them quickly from a dedicated section on the main page. The main page (book list) gains a 'Favorites' entry that displays like a book card, but at half the normal card height, using the app logo as its image instead of a cover photo. Every chapter and every recipe gets a heart icon (toggle) to add/remove it from favorites. Books themselves are not favoritable. Opening the Favorites section shows two separate sub-sections: favorite recipes and favorite chapters. Recipes are listed first (they are the more frequently accessed of the two). The favorite recipes sub-section defaults to the 'titles only' (compact) list view, same compact mode already used elsewhere in the app. Within each sub-section (recipes, chapters), the user can manually reorder the favorited items, same drag/reorder interaction pattern already used for chapters/recipes elsewhere in the app. By default, newly favorited items are inserted at the top of their sub-section's list (not appended at the bottom). Navigation: when a recipe or chapter was opened from the Favorites section, pressing back must return to the Favorites section — not to the chapter/book hierarchy that actually contains that item. Favoriting/unfavoriting doesn't move or copy the recipe/chapter — it stays in its original book/chapter location; favorites is just a quick-access shortcut list."
 
@@ -14,6 +14,13 @@
 
 - Q: Should favorite recipes and favorite chapters display together as two stacked sub-sections on one screen, or as separately selectable views? → A: Separately selectable tabs — the Favorites screen shows "Recipes" and "Chapters" as top-level selectable tabs; the user picks one to view at a time, with Recipes selected by default.
 - Q: When backing out of an item opened from Favorites, is it enough that the correct tab is shown, or must the previously selected item stay in view? → A: The selected item must stay in view — the Favorites section returns scrolled to the position where the item the user just came from is visible on screen, with no extra scrolling needed to find it again.
+
+### Post-implementation changes (2026-08-12, recorded retroactively 2026-11-30)
+
+- **Reordering uses drag-and-drop, not move-up/move-down menus.** Both Favorites tabs, and also the recipe list inside a chapter, use a press-and-hold drag handle (`ReorderHandle`, tooltip "Arrastrar para reordenar") on a `ReorderableListView`; the overflow menu on those rows was removed. Book and chapter grids keep the existing move-up/move-down menu. This supersedes the Assumption below that "no new drag-and-drop gesture is introduced".
+- **Row layout.** To be reorderable, the Chapters tab and the detailed recipe list inside a chapter render as fixed-height horizontal cards (`ItemCard(horizontal: true)`: thumbnail, title, 2-line description) in a single column instead of the responsive grid. The Recipes tab and the chapter "titles only" view stay compact rows.
+- **Heart toggle also on chapter-level recipe rows** (compact and detailed), alongside the drag handle.
+- App version bumped to 1.4.0.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -59,11 +66,11 @@ As a home cook with several favorites, I want to manually reorder the recipes an
 
 **Why this priority**: Valuable refinement once favorites exist and are browsable, but the feature is already usable without manual reordering (insertion order is a reasonable fallback).
 
-**Independent Test**: With three or more favorite recipes, move one up and one down within the Recipes tab using the existing reorder controls, leave the Favorites section and return, and confirm the new order persisted. Repeat for the Chapters tab.
+**Independent Test**: With three or more favorite recipes, move one up and one down within the Recipes tab by dragging them with the drag handle, leave the Favorites section and return, and confirm the new order persisted. Repeat for the Chapters tab.
 
 **Acceptance Scenarios**:
 
-1. **Given** the Recipes tab with multiple items, **When** the user reorders them using the app's existing reorder controls, **Then** the new order is saved and persists across app restarts.
+1. **Given** the Recipes tab with multiple items, **When** the user reorders them by drag-and-drop (drag handle), **Then** the new order is saved and persists across app restarts.
 2. **Given** the Chapters tab with multiple items, **When** the user reorders them, **Then** the new order is saved independently of the Recipes tab's order.
 3. **Given** a newly favorited recipe or chapter, **When** it is added, **Then** it is inserted at the top of its tab's list by default, ahead of previously favorited items.
 4. **Given** the reordering within the Favorites section, **When** performed, **Then** it has no effect on the item's position within its actual book/chapter (the two orderings are independent).
@@ -108,7 +115,7 @@ As a home cook who jumped into a recipe or chapter from the Favorites section, I
 - **FR-005**: The Favorites entry MUST NOT be favoritable, editable, deletable, or included in book reordering.
 - **FR-006**: Opening the Favorites entry MUST present "Recipes" and "Chapters" as two top-level, independently selectable tabs (only one visible at a time), with the Recipes tab selected by default.
 - **FR-007**: The Recipes tab MUST default to the titles-only (compact) list view already used elsewhere in the app.
-- **FR-008**: The system MUST let the user manually reorder items within each favorites tab independently, using the same reordering interaction already available for chapters and recipes elsewhere in the app.
+- **FR-008**: The system MUST let the user manually reorder items within each favorites tab independently, by drag-and-drop from a drag handle on each row (see Post-implementation changes).
 - **FR-009**: Reordering within a favorites tab MUST be independent of, and MUST NOT alter, the item's position within its actual containing book/chapter.
 - **FR-010**: A newly favorited item MUST be inserted at the top of its tab's list by default.
 - **FR-011**: When a chapter or recipe is deleted, the system MUST also remove any corresponding favorite entry.
@@ -138,8 +145,8 @@ As a home cook who jumped into a recipe or chapter from the Favorites section, I
 - The Favorites entry is always visible on the main page once the feature ships, even with zero favorites, and shows an empty state per tab in that case (there is no way to hide or remove the entry itself).
 - The Favorites entry occupies a fixed position in the main page's grid (first) and does not participate in the manual book reordering used for regular books.
 - "Chapter" includes sub-chapters at any nesting depth — the heart toggle and favorites behavior apply the same way regardless of nesting level.
-- The reordering interaction reuses the app's existing move-up/move-down control pattern already used for chapters and recipes (no new drag-and-drop gesture is introduced).
-- The Chapters tab uses the app's normal (non-compact) card view by default, since only the Recipes tab was specified as defaulting to titles-only.
+- ~~The reordering interaction reuses the app's existing move-up/move-down control pattern (no new drag-and-drop gesture is introduced).~~ Superseded: drag-and-drop was introduced (see Post-implementation changes).
+- The Chapters tab uses non-compact cards (horizontal thumbnail + title + description rows, so they can be drag-reordered), since only the Recipes tab was specified as defaulting to titles-only.
 - The Recipes-tab default (FR-006) applies only when entering Favorites fresh from the main page's Favorites card. It does not apply when back-navigation returns to Favorites from an item (FR-014) — that case restores whichever tab and scroll position the item was opened from, even if it was the Chapters tab.
 - Favorites are local to the device's library, consistent with the rest of the data (no separate sync/export format beyond what the existing library backup/restore already covers).
 - A chapter reachable via multiple paths is not a supported scenario (matches the existing data model, where each chapter/recipe has exactly one parent), so "the book/chapter hierarchy that actually contains that item" is always unambiguous.

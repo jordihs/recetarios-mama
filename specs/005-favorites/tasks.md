@@ -83,10 +83,10 @@ description: "Task list for feature 005-favorites"
 
 **Goal**: Manual reordering within each tab, independent of the item's real position in its book/chapter.
 
-**Independent Test**: With 3+ favorite recipes, use move-up/move-down to reorder, leave and return to Favorites, confirm the order persisted; repeat for chapters; confirm a newly favorited item lands at the top.
+**Independent Test**: With 3+ favorite recipes, drag-and-drop to reorder, leave and return to Favorites, confirm the order persisted; repeat for chapters; confirm a newly favorited item lands at the top.
 
-- [X] T024 [US3] Add a move-up/move-down reorder menu (mirroring the existing `_RecipeMenu`/`_ChapterMenu` pattern) to the Recipes tab rows, calling `favoritesRepositoryProvider.reorderRecipes`, in `frontend/lib/features/favorites/favorites_screen.dart` (depends on T020)
-- [X] T025 [US3] Add the same move-up/move-down reorder menu to the Chapters tab cards, calling `favoritesRepositoryProvider.reorderChapters`, in `frontend/lib/features/favorites/favorites_screen.dart` (depends on T024 — same file)
+- [X] T024 [US3] ~~Add a move-up/move-down reorder menu~~ (superseded in ca230fc by drag-and-drop via `ReorderHandle` + `ReorderableListView`) to the Recipes tab rows, calling `favoritesRepositoryProvider.reorderRecipes`, in `frontend/lib/features/favorites/favorites_screen.dart` (depends on T020)
+- [X] T025 [US3] ~~Add the same move-up/move-down reorder menu~~ (superseded by drag-and-drop) to the Chapters tab cards, calling `favoritesRepositoryProvider.reorderChapters`, in `frontend/lib/features/favorites/favorites_screen.dart` (depends on T024 — same file)
 - [X] T026 [P] [US3] Unit tests confirming reordered positions persist across a simulated app restart (fresh `LocalRepository` instance over the same test database) in `frontend/test/data/local_repository_test.dart` (depends on T005)
 
 **Checkpoint**: Favorites can be manually ordered per tab, independently of each other and of the item's real location.
@@ -100,7 +100,7 @@ description: "Task list for feature 005-favorites"
 **Independent Test**: Open a favorited recipe nested several levels deep; back once returns to Favorites. With enough favorites to require scrolling, open one near the bottom and back returns to it already in view.
 
 - [X] T027 [US4] Give each tab's list a stable, screen-owned `ScrollController` and ensure a data refresh (e.g. after toggling elsewhere) updates list contents without discarding/rebuilding the scrollable widget, in `frontend/lib/features/favorites/favorites_screen.dart` (depends on T022; see research.md R2) — verified no extra code was needed: Flutter's Navigator already keeps a covered route's widget/scroll state alive by default (confirmed empirically by T029)
-- [ ] T028 [US4] Manual verification of quickstart.md steps 6–7 (deep chapter drill-down back-navigation; scroll position restored on a long favorites list) — record outcome in quickstart.md's Validated section
+- [ ] T028 [US4] (open — no recorded result; carried over to OpenSpec backlog) Manual verification of quickstart.md steps 6–7 (deep chapter drill-down back-navigation; scroll position restored on a long favorites list) — record outcome in quickstart.md's Validated section
 - [X] T029 [P] [US4] Widget test asserting the `FavoritesScreen`'s `State`/scroll offset survives a simulated push-then-pop (i.e. it is not disposed/reset when covered and revealed) in `frontend/test/widgets/favorites_screen_test.dart` (depends on T027)
 
 **Checkpoint**: All four user stories are complete and independently verified.
@@ -111,7 +111,7 @@ description: "Task list for feature 005-favorites"
 
 - [X] T030 [P] Run `flutter analyze` across the repository and fix any warnings introduced by this feature
 - [X] T031 [P] Run the full `flutter test` suite — 93/93 pass with `--concurrency=1` (default concurrency intermittently hangs/gets killed due to sqflite FFI contention across parallel test-runner isolates, unrelated to this feature's correctness; each file also passes individually under default concurrency) and confirm all tests (existing + new) pass
-- [ ] T032 Walk through `specs/005-favorites/quickstart.md` end-to-end on a live build and fill in its Validated section with results
+- [ ] T032 (open — no recorded result; carried over to OpenSpec backlog) Walk through `specs/005-favorites/quickstart.md` end-to-end on a live build and fill in its Validated section with results
 
 ---
 

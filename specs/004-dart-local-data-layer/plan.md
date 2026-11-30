@@ -1,5 +1,16 @@
 # Plan: Dart Local Data Layer (Option C)
 
+> **Status (recorded retroactively 2026-11-30): implemented in v1.3.0 (commit dda2608).** This feature was done from this plan alone — there is no spec.md or tasks.md. The plan below is kept as written; the actual outcome differs in these ways:
+>
+> - **SQLite on Android goes through FFI too.** Every native platform except iOS uses `sqflite_common_ffi` + `sqlite3_flutter_libs` (FTS5-enabled build) instead of the OS SQLite (commit 278ae1f). On Android `sqlite3.tempDirectory` must be set before opening the database, otherwise large transactions and FTS rebuilds fail with `SQLITE_IOERR_GETTEMPPATH` (this broke library import; fixed in `app_database.dart`).
+> - **Schema versions:** v2 replaced the `content=recipes` FTS5 table with a standalone FTS5 table plus an `AFTER DELETE` trigger, because cascade deletes corrupted the external-content index (commit d26aa47). v3 adds the favorites tables (feature 005). Upgrades are incremental in `_upgradeSchema`; the "open as-is if `user_version == 2`" check described below no longer applies.
+> - **Legacy importer was ported, not deferred** (`frontend/lib/data/local/legacy_importer.dart`). It takes JSON content plus a base directory; on Android (content URIs) sibling images are not reachable and are reported as missing.
+> - **Android file access:** import reads the picked file as bytes (works with content URIs); export writes `biblioteca.recetarios` to the app's external files directory, since `getSaveLocation` is not implemented on Android (commit f0833eb).
+> - **Archive import** also accepts the old Python-era manifest quirks (missing ids, `children` key, Python-repr ingredients, `"None"` images).
+> - **Android build:** third-party plugins are forced to `compileSdk >= 35` from the root `build.gradle.kts`. Release APKs are still signed with the debug key (no keystore/secrets yet).
+> - **Release workflow** (`.github/workflows/release.yml`, on `v*` tags or manual dispatch): runs tests, builds the Windows package + Inno Setup installer and a release APK, publishes a GitHub release.
+> - **Tests:** data-layer unit tests run against an in-memory FFI database via `test/helpers/test_database.dart` (`TestDatabaseFixture`).
+
 Replace the Python FastAPI backend with a direct Dart/sqflite data layer.
 All platforms (Windows, Android, iOS, Linux) use the same implementation.
 The Python backend is deleted entirely — no parallel operation.

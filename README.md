@@ -1,68 +1,93 @@
 # recetarios-mama
 
 A local, offline recipe-book manager: organize cooking recipes into books and
-(nested) chapters, import a legacy JSON recipe collection, search everything,
-and print — single recipes or whole books with cover and index — as PDF.
-The UI is in Spanish; all code and documentation are in English.
+(nested) chapters, keep a Favorites shortlist, import the legacy JSON family
+recipe collection, search everything, and print — single recipes or whole
+books with cover and index — as PDF. The UI is in Spanish; all code and
+documentation are in English. Current version: **1.4.0**.
 
 ## Architecture
 
-Two projects meeting only at a localhost REST API:
+A single Flutter app (`frontend/`), Riverpod + go_router, with no backend
+process. Since v1.3.0 all domain logic runs in a Dart local data layer
+(`frontend/lib/data/local/`):
 
-- **`backend/`** — Python 3.12 service (FastAPI + SQLite/FTS5 + ReportLab).
-  Owns all domain logic: persistence, legacy import, full-text search,
-  library backup archives, and PDF generation. Binds to `127.0.0.1` on an
-  ephemeral port and announces it on stdout (`RECETARIOS_PORT=<n>`).
-- **`frontend/`** — Flutter app (Riverpod + go_router). Spawns and supervises
-  the backend on desktop, renders the responsive Spanish UI from phone to
-  desktop sizes.
+- **SQLite** via `sqflite_common_ffi` + `sqlite3_flutter_libs` (FTS5-enabled)
+  on Windows, Linux and Android. Schema is versioned (`AppDatabase._version`,
+  currently 3) with incremental upgrades.
+- **Images** in a content-addressed store (`<data-dir>/images/<sha256>.<ext>`).
+- **Full-text search** over recipes (standalone FTS5 table kept in sync by
+  the repository plus an `AFTER DELETE` trigger).
+- **Library archives** (`.recetarios` ZIP: `library.json` + images) for
+  backup/restore, legacy JSON import, and PDF generation (`pdf` package).
+
+Data directory: `%LOCALAPPDATA%\recetarios-mama` on Windows,
+`$XDG_DATA_HOME/recetarios-mama` (or `~/.local/share/...`) on Linux, the app
+documents directory on Android.
 
 Rich content (book/chapter introductions, recipe introduction and
 preparation) is stored as **markdown** (CommonMark + GFM tables; images as
-`image://<sha256>` URIs into the content-addressed store). One canonical
-document feeds screen rendering, the WYSIWYG editor (appflowy_editor with an
-unobtrusive raw-source view), full-text search, list descriptions, and PDF
-output. Editing is a single document per section — no per-paragraph controls.
-See `specs/002-recipe-management/` for the baseline architecture and
-`specs/003-content-editing-ordering/` for the markdown content model, the
-ordered v2 legacy import, and the schema-v2 reset flow.
+`image://<sha256>` URIs). One canonical document feeds screen rendering, the
+WYSIWYG editor (appflowy_editor with an unobtrusive raw-source view), search,
+list descriptions, and PDF output.
+
+## Features and their history
+
+| Spec | What | Status |
+|---|---|---|
+| `specs/001`, `specs/002` | Books, chapters, recipes, legacy import, search, PDF (originally with a Python backend) | Implemented |
+| `specs/003-content-editing-ordering` | Markdown content model, ordered v2 legacy import, WYSIWYG editor | Implemented; reset flow replaced by a silent wipe of pre-v2 data |
+| `specs/004-dart-local-data-layer` | Python backend replaced by Dart/sqflite (v1.3.0), Android support | Implemented (plan only, outcome noted at its top) |
+| `specs/005-favorites` | Favorites for chapters/recipes, drag-and-drop reordering (v1.4.0) | Implemented; manual walkthrough not recorded |
+
+Each spec has a "Post-implementation changes" note where the shipped code
+differs from what was specified.
 
 ## Development
 
-See [`specs/002-recipe-management/quickstart.md`](specs/002-recipe-management/quickstart.md)
-for setup, dev-mode run (`RECETARIOS_BACKEND_URL`), tests, and the manual
-smoke checklist.
+The Flutter SDK lives at `C:\soft\flutter\bin` (not on PATH on the dev
+machine).
 
 ```powershell
-# Backend
-cd backend; .venv\Scripts\Activate.ps1
-pytest                 # incl. golden ordering checks against the real legacy books
-python -m recetarios --port 8765 --data-dir ..\.devdata
-
-# Frontend
 cd frontend
-flutter analyze; flutter test
-$env:RECETARIOS_BACKEND_URL = "http://127.0.0.1:8765"; flutter run -d windows
+flutter pub get
+flutter analyze
+flutter test --concurrency=1
+flutter run -d windows
 ```
 
-## Building the Windows app
+Run the test suite serialized (`--concurrency=1`): with parallel test
+isolates the sqflite FFI global factory is contended and the run can hang.
+
+## Building
 
 ```powershell
-.\build\build-windows.ps1   # PyInstaller backend + flutter build windows → dist/recetarios-mama/
+.\build\build-windows.ps1                  # flutter build windows → dist\recetarios-mama\
+.\build\build-windows.ps1 -BuildInstaller  # + Inno Setup installer → dist\recetarios-mama-setup.exe
 ```
 
-Requires the Flutter SDK and Visual Studio with the C++ desktop workload.
-Android (`flutter build apk` + serious_python) and Linux builds are kept open
-by the API-first architecture — see research note R2.
+```powershell
+cd frontend; flutter build apk --release   # → build\app\outputs\flutter-apk\
+```
 
-## Legacy data
+Windows needs Visual Studio with the C++ desktop workload and Developer Mode
+enabled (plugin symlinks). Android needs the Android SDK; the NDK and build
+tools are downloaded by Gradle on first build. Release APKs are currently
+signed with the debug key (fine for sideloading).
 
-The `legacy/` directory holds the original family recipe collection (JSON per
-`legacy/schema/recetarios-schema.json` **v2** — ordered `CONTENIDO` arrays —
-images under `legacy/imgs/`). It is read-only input: golden tests import all
-three books end-to-end, assert 100% content preservation, and machine-check
-that every introduction's element order equals the source order. v1-shaped
-documents (grouped block keys) are rejected at import.
+CI (`.github/workflows/ci.yml`) runs analyze + tests on `main` and `NNN-*`
+branches. Pushing a `v*` tag (or running the Release workflow manually)
+builds the Windows installer and the Android APK and publishes a GitHub
+release.
+
+## Data
+
+- `legacy/` — the original family recipe collection (JSON per
+  `legacy/schema/recetarios-schema.json` **v2**, images under `legacy/imgs/`).
+  Read-only input for the legacy importer; v1-shaped documents are rejected.
+- `database/biblioteca.recetarios` — a full library export, used as a golden
+  file by `archive_service_test.dart` and as the dataset to restore on a new
+  device ("Importar biblioteca").
 
 ## Vendored dependency
 
