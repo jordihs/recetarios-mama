@@ -2,9 +2,11 @@ name: CI
 
 on:
   push:
-    # Spec-kit feature branches (NNN-name) get CI on every push.
-    branches: [main, '[0-9][0-9][0-9]-*']
+    # Every branch: OpenSpec change branches are not numbered like the old
+    # spec-kit ones (NNN-name).
+    branches: ['**']
   pull_request:
+  workflow_dispatch:
 
 jobs:
   frontend:
@@ -23,3 +25,58 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test --concurrency=1
+
+  # End-to-end journeys on the real Windows app (frontend/integration_test).
+  integration-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Dependencies
+        run: flutter pub get
+      - name: Integration tests
+        run: flutter test integration_test -d windows
+
+  # Android suite on an emulator (frontend/patrol_test). Slow (~15 min), so
+  # only on main and on demand.
+  integration-android:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PATROL_ANALYTICS_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Dependencies
+        working-directory: frontend
+        run: |
+          flutter pub get
+          dart pub global activate patrol_cli
+      - name: Android tests (Patrol, emulator API 34)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: frontend
+          script: |
+            adb push ../database/biblioteca.recetarios /sdcard/Download/biblioteca.recetarios
+            patrol test -t patrol_test/android_test.dart

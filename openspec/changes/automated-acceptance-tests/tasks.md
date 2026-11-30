@@ -35,7 +35,7 @@
 
 ## 6. CI and process
 
-- [ ] 6.1 `.github/workflows/ci.yml`: add `integration-windows` job (every push/PR) and `integration-android` job (push to `main`, `workflow_dispatch`)
+- [x] 6.1 `.github/workflows/ci.yml`: add `integration-windows` job (every push/PR) and `integration-android` job (push to `main`, `workflow_dispatch`)
 - [x] 6.2 `openspec/config.yaml`: add task rule "each new or modified scenario gets an automated test (layer named) or a 'manual-only: reason' line"
 - [x] 6.3 Name tests after their scenario (`'<capability>: <scenario>'`) so specs map to tests by search
 - [x] 6.4 Update inventory.md to final state; update README (how to run each test layer, CI jobs)
