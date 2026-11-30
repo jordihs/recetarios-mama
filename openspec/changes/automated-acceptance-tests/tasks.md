@@ -1,0 +1,42 @@
+## 1. Spikes (decide open questions first)
+
+- [ ] 1.1 PDF spike: generate a recipe PDF uncompressed with an accented title; confirm page count and literal text (incl. á, ñ) can be read from the file. Record result in design.md D4
+- [ ] 1.2 Android picker spike: check Patrol compatibility with this Flutter version and whether it can pick a file from the Android document picker in an emulator. Record adopt / manual-only in design.md D5
+- [ ] 1.3 Confirm `flutter test integration_test -d windows` runs on a GitHub `windows-latest` runner (plugin symlinks / Developer Mode)
+
+## 2. Seams (no behavior change)
+
+- [ ] 2.1 Add `bootstrap({dataDir, overrides})` in `frontend/lib/main.dart`; `main()` calls it with defaults; `AppDatabase.open({String? dataDir})`
+- [ ] 2.2 Add `PlatformServices` + `platformServicesProvider` with a pass-through default implementation (pickFile, pickSaveLocation, pickDirectory, openInOs, androidExportDirectory)
+- [ ] 2.3 Route the 10 call sites through the provider: `book_form_screen`, `chapter_form_screen`, `recipe_edit_form`, `markdown_editor`, `table_editor_dialog`, `settings_screen`, `library_transfer_flow` (×2 + Android export dir), `export_book_pdf`, `print_dialog`
+- [ ] 2.4 Add optional `compress` flag to `PdfService` (default true)
+- [ ] 2.5 Add `FakePlatformServices` test helper (scripted picks, recorded opens)
+- [ ] 2.6 Run `flutter analyze` and the existing suite; manually confirm on Windows that pickers and "open PDF" still work
+
+## 3. Unit, widget and PDF tests
+
+- [ ] 3.1 Unit: no network packages; data-folder resolution; v2-database upgrade fixture; image store dedupe and GIF detection; restore clears favorites; accent-insensitive search
+- [ ] 3.2 Widget: editor tooltips in Spanish; boot failure screen; retry on load error; image into table cell; unsaved-changes dialog; table dialog add column / cancel; source-only fallback; wide table scrolls; no heart on books; long title ellipsis; search "no results"
+- [ ] 3.3 PDF (`test/data/pdf_service_test.dart`): skip images, recipes start on new pages, accented title
+
+## 4. Windows integration suite (`frontend/integration_test/`)
+
+- [ ] 4.1 Replace the stale `app_test.dart`; add a harness: temp data folder per journey, `bootstrap` with fakes, restart helper
+- [ ] 4.2 Library journey: app start, create book, add subchapter, new recipe opens in edit mode, change recipe image, remove cover image, content round-trip, reorder books/chapters/recipes (drag) across a restart, delete chapter (and cancel), check favorites and search afterwards
+- [ ] 4.3 Favorites journey: favorite/unfavorite from list and detail, new favorite on top, drag to reorder across a restart, back from a deep recipe keeps scroll position, drill down from a favorite chapter, delete a favorite recipe (spec 005 T028/T032 equivalent)
+- [ ] 4.4 Backup journey: export via fake save location, confirmed and cancelled restore
+- [ ] 4.5 PDF journey: change PDF folder (+ restart), print recipe with options, cancel writes no file, book export records an open request
+- [ ] 4.6 Search journey: open a result
+
+## 5. Android emulator suite
+
+- [ ] 5.1 Tag Android-relevant integration tests; add boot / restore golden archive / search after restore / recipe PDF / Android export folder
+- [ ] 5.2 If the spike (1.2) succeeded: Patrol test picking `biblioteca.recetarios` from Downloads; otherwise mark the scenario manual-only in inventory.md with the reason
+
+## 6. CI and process
+
+- [ ] 6.1 `.github/workflows/ci.yml`: add `integration-windows` job (every push/PR) and `integration-android` job (push to `main`, `workflow_dispatch`)
+- [ ] 6.2 `openspec/config.yaml`: add task rule "each new or modified scenario gets an automated test (layer named) or a 'manual-only: reason' line"
+- [ ] 6.3 Name tests after their scenario (`'<capability>: <scenario>'`) so specs map to tests by search
+- [ ] 6.4 Update inventory.md to final state; update README (how to run each test layer, CI jobs)
+- [ ] 6.5 Run `flutter analyze` and `flutter test --concurrency=1`, the Windows integration suite locally, and confirm both CI jobs pass
