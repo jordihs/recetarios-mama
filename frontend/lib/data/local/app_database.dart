@@ -14,8 +14,10 @@ class AppDatabase {
 
   static const _version = 3;
 
-  static Future<AppDatabase> open() async {
-    final dir = await _resolveDataDir();
+  /// [dataDir] overrides the platform data folder; only integration tests
+  /// pass it, so they never touch the user's real library.
+  static Future<AppDatabase> open({String? dataDir}) async {
+    final dir = dataDir ?? await _resolveDataDir();
     await Directory(dir).create(recursive: true);
     await Directory(p.join(dir, 'images')).create(recursive: true);
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:open_filex/open_filex.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 
@@ -23,7 +23,7 @@ Future<void> printRecipeFlow(BuildContext context, WidgetRef ref, String recipeI
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l10n.pdfSavedAt(path))));
     }
-    await OpenFilex.open(path);
+    await PlatformServices.instance.openInOs(path);
   } catch (e) {
     if (!context.mounted) return;
     await showDialog<void>(

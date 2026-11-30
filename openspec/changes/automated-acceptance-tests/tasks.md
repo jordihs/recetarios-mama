@@ -1,15 +1,15 @@
 ## 1. Spikes (decide open questions first)
 
-- [ ] 1.1 PDF spike: generate a recipe PDF uncompressed with an accented title; confirm page count and literal text (incl. á, ñ) can be read from the file. Record result in design.md D4
-- [ ] 1.2 Android picker spike: check Patrol compatibility with this Flutter version and whether it can pick a file from the Android document picker in an emulator. Record adopt / manual-only in design.md D5
+- [x] 1.1 PDF spike: generate a recipe PDF uncompressed with an accented title; confirm page count and literal text (incl. á, ñ) can be read from the file. Record result in design.md D4
+- [x] 1.2 Android picker spike: check Patrol compatibility with this Flutter version and whether it can pick a file from the Android document picker in an emulator. Record adopt / manual-only in design.md D5
 - [ ] 1.3 Confirm `flutter test integration_test -d windows` runs on a GitHub `windows-latest` runner (plugin symlinks / Developer Mode)
 
 ## 2. Seams (no behavior change)
 
-- [ ] 2.1 Add `bootstrap({dataDir, overrides})` in `frontend/lib/main.dart`; `main()` calls it with defaults; `AppDatabase.open({String? dataDir})`
-- [ ] 2.2 Add `PlatformServices` + `platformServicesProvider` with a pass-through default implementation (pickFile, pickSaveLocation, pickDirectory, openInOs, androidExportDirectory)
-- [ ] 2.3 Route the 10 call sites through the provider: `book_form_screen`, `chapter_form_screen`, `recipe_edit_form`, `markdown_editor`, `table_editor_dialog`, `settings_screen`, `library_transfer_flow` (×2 + Android export dir), `export_book_pdf`, `print_dialog`
-- [ ] 2.4 Add optional `compress` flag to `PdfService` (default true)
+- [x] 2.1 Add `bootstrap({dataDir, overrides})` in `frontend/lib/main.dart`; `main()` calls it with defaults; `AppDatabase.open({String? dataDir})`
+- [x] 2.2 Add `PlatformServices` + `platformServicesProvider` with a pass-through default implementation (pickFile, pickSaveLocation, pickDirectory, openInOs, androidExportDirectory)
+- [x] 2.3 Route the 10 call sites through the provider: `book_form_screen`, `chapter_form_screen`, `recipe_edit_form`, `markdown_editor`, `table_editor_dialog`, `settings_screen`, `library_transfer_flow` (×2 + Android export dir), `export_book_pdf`, `print_dialog`
+- [x] 2.4 Add optional `compress` flag to `PdfService` (default true)
 - [ ] 2.5 Add `FakePlatformServices` test helper (scripted picks, recorded opens)
 - [ ] 2.6 Run `flutter analyze` and the existing suite; manually confirm on Windows that pickers and "open PDF" still work
 

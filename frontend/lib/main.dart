@@ -2,71 +2,38 @@ import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorL10n, AppFlowyEditorLocalizations;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'package:recetarios/app/app.dart';
+import 'package:recetarios/app/boot_screens.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/data/local/app_database.dart';
 
 Future<void> main() async {
+  await bootstrap();
+}
+
+/// Opens the database and runs the app. [dataDir] and [overrides] exist for
+/// integration tests, which run the real app against a throwaway data folder
+/// and fake platform services; the app itself always calls this with neither.
+/// Returns the opened database (null if opening failed) so tests can close it
+/// before restarting.
+Future<AppDatabase?> bootstrap({String? dataDir, List<Override> overrides = const []}) async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _BootSplash());
+  runApp(const BootSplash());
   AppFlowyEditorL10n.current =
       await AppFlowyEditorLocalizations.load(const Locale('es', 'VE'));
   try {
-    final db = await AppDatabase.open();
+    final db = await AppDatabase.open(dataDir: dataDir);
     runApp(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [appDatabaseProvider.overrideWithValue(db), ...overrides],
         child: RecetariosApp(),
       ),
     );
+    return db;
   } catch (e) {
-    runApp(_BootFailure(error: '$e'));
-  }
-}
-
-class _BootSplash extends StatelessWidget {
-  const _BootSplash();
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text('Iniciando la aplicación…'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BootFailure extends StatelessWidget {
-  const _BootFailure({required this.error});
-  final String error;
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'No se ha podido abrir la base de datos.\n$error',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      ),
-    );
+    runApp(BootFailure(error: '$e'));
+    return null;
   }
 }

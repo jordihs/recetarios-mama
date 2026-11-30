@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_form_screen.dart' show imagesTypeGroup;
@@ -47,10 +47,10 @@ class RecipeEditForm extends ConsumerWidget {
                       icon: const Icon(Icons.image),
                       label: Text(draft.image == null ? l10n.chooseImage : l10n.coverImage),
                       onPressed: () async {
-                        final file =
-                            await openFile(acceptedTypeGroups: const [imagesTypeGroup]);
-                        if (file == null) return;
-                        final bytes = await file.readAsBytes();
+                        final bytes = await PlatformServices.instance
+
+                            .pickFileBytes(const [imagesTypeGroup]);
+                        if (bytes == null) return;
                         final result = await imageStore.ingest(bytes);
                         draft.image = result['hash'] as String;
                         onChanged();

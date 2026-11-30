@@ -44,6 +44,8 @@ abstract class PlatformServices {
 
 exposed as `platformServicesProvider` (default implementation = today's calls, unchanged). The 10 call sites read the provider instead. Tests override it with a fake that returns scripted files/paths and records `openInOs` calls. Pickers return bytes, not paths, matching how Android content URIs already have to be handled.
 
+**As implemented (task 2.2):** a static, swappable `PlatformServices.instance` (`frontend/lib/app/platform_services.dart`) instead of a Riverpod provider: three call sites (`markdown_editor`, `table_editor_dialog`, `recipe_edit_form`) are plain widgets without Riverpod access, and a provider would have forced threading `ref` through them for no other benefit. Tests set `PlatformServices.instance = fake` and call `PlatformServices.reset()` afterwards. The interface is `pickFileBytes`, `libraryExportPath` (the save dialog on desktop and the external files folder on Android, both behind one method), `pickDirectory`, `openInOs`.
+
 ### D4. PDF checks
 Generate PDFs in unit tests (real `PdfService`, real in-memory DB, temp output folder) and assert on the output file. The app uses the PDF library's built-in fonts, so with compression turned off text appears literally in the file. Add an optional `compress` flag to `PdfService` (default `true`; tests pass `false`), then assert:
 - page count (count page objects) — "every recipe starts on a new page";
@@ -51,10 +53,14 @@ Generate PDFs in unit tests (real `PdfService`, real in-memory DB, temp output f
 
 If literal extraction turns out unreliable for accented text, fall back to rasterizing with pdfium in the integration suite. First task is a short spike to confirm.
 
+**Spike result (task 1.1): works.** With `compress: false`, page objects are countable (`/Type /Page`; a 2-recipe book gave 4 pages: cover, chapter, 2 recipes) and text is written as literal strings in `[(…)]TJ` operators, one per word, Latin-1 (WinAnsi) encoded — `ñ` is byte 0xF1, so accents read back correctly when decoded as Latin-1. Text outside Latin-1 would not survive (the PDF library warns "Helvetica has no Unicode support"); Spanish recipe text stays within Latin-1, so this is acceptable and is itself a property worth a test.
+
 ### D5. Android smoke suite
 A small subset of integration tests (tagged `android`) run on an emulator in CI via `reactivecircus/android-emulator-runner` (Ubuntu, KVM): app boots, restore of `database/biblioteca.recetarios` completes, restored recipes are searchable, a recipe PDF is generated. This guards the Android-specific failures already seen (SQLite temp directory, large transactions). It uses the same fake platform services, so it does **not** cover the real Android document picker (content URIs).
 
 Covering the real picker needs a tool that can tap Android system UI (Patrol, or Maestro). Decision deferred to a spike task: check Patrol's current compatibility with this Flutter version; adopt it only for the two picker scenarios if it works cleanly, otherwise mark them manual-only.
+
+**Spike result (task 1.2): adopt Patrol** (4.12.0, CLI 4.10.0, Flutter 3.44.1) for the real-picker scenario only. On an Android 14 x86_64 emulator a Patrol test opened "Importar biblioteca", navigated Android's document picker to Downloads, picked `biblioteca.recetarios` (content URI), confirmed, and the full library restored (42 s; build 4 min first time). Setup: `patrol` dev dependency + `patrol:` block in pubspec, `PatrolJUnitRunner` + test orchestrator in `android/app/build.gradle.kts`, `MainActivityTest.java` under `src/androidTest`, tests in `frontend/patrol_test/`. Notes: Android API 28 x86 images are unsupported by this Flutter version (use x86_64); Patrol CLI analytics must be turned off with `PATROL_ANALYTICS_ENABLED=false`.
 
 ### D6. CI layout
 - `frontend` job (existing, Windows): analyze, unit+widget tests.

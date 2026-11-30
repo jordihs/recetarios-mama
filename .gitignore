@@ -42,3 +42,7 @@ Thumbs.db
 
 # Source SVG too large for GitHub (127 MB)
 icon/bruixa_icon.svg
+
+# Patrol
+**/test_bundle.dart
+.patrol.env

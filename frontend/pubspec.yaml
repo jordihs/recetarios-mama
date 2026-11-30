@@ -39,6 +39,7 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  patrol: ^4.12.0
 
 # Patched copy: published 6.2.0 does not compile against this Flutter SDK.
 # See third_party/appflowy_editor/VENDORED.md for the patch and removal condition.
@@ -51,3 +52,8 @@ flutter:
   generate: true
   assets:
     - assets/icon/app_icon.png
+
+patrol:
+  app_name: Recetarios de mamá
+  android:
+    package_name: net.posteo.jordihernandez.recetarios

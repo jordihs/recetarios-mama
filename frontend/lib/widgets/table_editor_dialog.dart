@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/data/local/image_store.dart';
 import 'package:recetarios/data/table_data.dart';
 import 'package:recetarios/features/books/book_form_screen.dart' show imagesTypeGroup;
@@ -156,9 +156,8 @@ class _TableEditorDialogState extends State<TableEditorDialog> {
   }
 
   Future<void> _insertImageAfterBlock(int row, int col, int blockIdx) async {
-    final file = await openFile(acceptedTypeGroups: const [imagesTypeGroup]);
-    if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
+    final bytes = await PlatformServices.instance.pickFileBytes(const [imagesTypeGroup]);
+    if (bytes == null || !mounted) return;
     final result = await widget.imageStore.ingest(bytes);
     if (!mounted) return;
     final hash = result['hash'] as String;

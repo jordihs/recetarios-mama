@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
@@ -60,9 +61,8 @@ class _BookFormScreenState extends ConsumerState<BookFormScreen> {
   }
 
   Future<void> _pickImage() async {
-    final file = await openFile(acceptedTypeGroups: const [imagesTypeGroup]);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
+    final bytes = await PlatformServices.instance.pickFileBytes(const [imagesTypeGroup]);
+    if (bytes == null) return;
     final result = await ref.read(imageStoreProvider).ingest(bytes);
     setState(() => _coverImage = result['hash'] as String);
   }

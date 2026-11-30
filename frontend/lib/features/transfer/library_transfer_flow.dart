@@ -1,11 +1,8 @@
-import 'dart:io' show Platform;
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/data/local/archive_service.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
@@ -17,21 +14,8 @@ const _archiveTypeGroup =
 Future<void> exportLibraryFlow(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context)!;
 
-  String? savePath;
-  if (Platform.isAndroid) {
-    // file_selector doesn't support getSaveLocation on Android.
-    // Write to the app's external files dir, accessible via USB file transfer.
-    final ext = await getExternalStorageDirectory();
-    final dir = ext ?? await getApplicationDocumentsDirectory();
-    savePath = p.join(dir.path, 'biblioteca.recetarios');
-  } else {
-    final location = await getSaveLocation(
-      suggestedName: 'biblioteca.recetarios',
-      acceptedTypeGroups: const [_archiveTypeGroup],
-    );
-    savePath = location?.path;
-  }
-
+  final savePath = await PlatformServices.instance
+      .libraryExportPath('biblioteca.recetarios', const [_archiveTypeGroup]);
   if (savePath == null || !context.mounted) return;
 
   try {
@@ -53,8 +37,9 @@ Future<void> exportLibraryFlow(BuildContext context, WidgetRef ref) async {
 
 Future<void> importLibraryFlow(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context)!;
-  final file = await openFile(acceptedTypeGroups: const [_archiveTypeGroup]);
-  if (file == null || !context.mounted) return;
+  // Picked as bytes, which also works for Android content URIs.
+  final bytes = await PlatformServices.instance.pickFileBytes(const [_archiveTypeGroup]);
+  if (bytes == null || !context.mounted) return;
 
   final confirmed = await showDialog<bool>(
     context: context,
@@ -76,8 +61,6 @@ Future<void> importLibraryFlow(BuildContext context, WidgetRef ref) async {
   if (confirmed != true || !context.mounted) return;
 
   try {
-    // readAsBytes() handles both real paths and Android content URIs.
-    final bytes = await file.readAsBytes();
     await ref.read(archiveServiceProvider).importReplace(bytes);
     ref.invalidate(bookListProvider);
     if (context.mounted) {

@@ -13,7 +13,10 @@ import 'package:recetarios/data/local/settings_store.dart';
 import 'package:recetarios/data/models.dart';
 
 class PdfService {
-  PdfService(AppDatabase appDb, ImageStore imageStore, LocalRepository repo, SettingsStore settings)
+  /// [compress] is true in the app; tests pass false so page objects and
+  /// text can be inspected in the output file.
+  PdfService(AppDatabase appDb, ImageStore imageStore, LocalRepository repo, SettingsStore settings,
+      {this.compress = true})
       : _db = appDb.db,
         _imageStore = imageStore,
         _repo = repo,
@@ -23,6 +26,7 @@ class PdfService {
   final ImageStore _imageStore;
   final LocalRepository _repo;
   final SettingsStore _settings;
+  final bool compress;
 
   Future<String> buildRecipePdf(
     String recipeId, {
@@ -35,7 +39,7 @@ class PdfService {
     await Directory(dir).create(recursive: true);
     final path = p.join(dir, _sanitize('${recipe.title}.pdf'));
 
-    final pdf = pw.Document();
+    final pdf = pw.Document(compress: compress);
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(40),
@@ -56,7 +60,7 @@ class PdfService {
     await Directory(dir).create(recursive: true);
     final path = p.join(dir, _sanitize('${book.title}.pdf'));
 
-    final pdf = pw.Document();
+    final pdf = pw.Document(compress: compress);
 
     // Cover page
     pdf.addPage(pw.Page(

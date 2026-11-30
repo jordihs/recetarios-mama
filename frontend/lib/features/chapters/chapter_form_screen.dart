@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/features/books/book_form_screen.dart' show imagesTypeGroup;
 import 'package:recetarios/features/chapters/chapter_list_screen.dart';
@@ -66,9 +66,8 @@ class _ChapterFormScreenState extends ConsumerState<ChapterFormScreen> {
   }
 
   Future<void> _pickImage() async {
-    final file = await openFile(acceptedTypeGroups: const [imagesTypeGroup]);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
+    final bytes = await PlatformServices.instance.pickFileBytes(const [imagesTypeGroup]);
+    if (bytes == null) return;
     final result = await ref.read(imageStoreProvider).ingest(bytes);
     setState(() => _coverImage = result['hash'] as String);
   }

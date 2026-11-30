@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:provider/provider.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/data/local/image_store.dart';
 import 'package:recetarios/data/table_data.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
@@ -295,9 +296,8 @@ class MarkdownEditorState extends State<MarkdownEditor> {
     final editor = _editor;
     if (editor == null) return;
     final sel = editor.selection;
-    final file = await openFile(acceptedTypeGroups: const [_imagesTypeGroup]);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
+    final bytes = await PlatformServices.instance.pickFileBytes(const [_imagesTypeGroup]);
+    if (bytes == null) return;
     final result = await widget.imageStore.ingest(bytes);
     await _doInsertImage(result['hash'] as String, sel: sel);
   }

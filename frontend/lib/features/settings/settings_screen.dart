@@ -1,7 +1,7 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 
@@ -31,7 +31,7 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: Text(values['pdf_output_dir'] ?? ''),
               trailing: FilledButton.tonal(
                 onPressed: () async {
-                  final dir = await getDirectoryPath();
+                  final dir = await PlatformServices.instance.pickDirectory();
                   if (dir == null) return;
                   await ref.read(settingsStoreProvider).update({'pdf_output_dir': dir});
                   ref.invalidate(settingsProvider);
