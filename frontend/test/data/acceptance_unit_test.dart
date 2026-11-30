@@ -22,7 +22,8 @@ void main() {
   group('app-platform', () {
     test('app-platform: No network', () {
       // No HTTP/network client package may be a dependency of the app.
-      final pubspec = File('pubspec.yaml').readAsStringSync();
+      // Normalise line endings: CI checks files out with CRLF on Windows.
+      final pubspec = File('pubspec.yaml').readAsStringSync().replaceAll('\r\n', '\n');
       final deps = RegExp(r'^dependencies:\n((?:  .*\n|\n)*)', multiLine: true)
           .firstMatch(pubspec)!
           .group(1)!;
