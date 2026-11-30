@@ -27,6 +27,9 @@ Future<AppDatabase?> bootstrap({String? dataDir, List<Override> overrides = cons
     final db = await AppDatabase.open(dataDir: dataDir);
     runApp(
       ProviderScope(
+        // Fresh container on every bootstrap (tests restart the app with
+        // runApp; reusing the old scope would swap the database under it).
+        key: UniqueKey(),
         overrides: [appDatabaseProvider.overrideWithValue(db), ...overrides],
         child: RecetariosApp(),
       ),
