@@ -33,7 +33,7 @@ list descriptions, and PDF output.
 
 ## Specs
 
-Spec-driven development uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) (CLI: `npm install -g @fission-ai/openspec`). The current behavior of each capability is in `openspec/specs/`, in-flight changes in `openspec/changes/`, and project-wide constraints in `openspec/config.yaml`. Known gaps between the app and earlier intentions are listed in the baseline change's `design.md`.
+Spec-driven development uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) (CLI: `npm install -g @fission-ai/openspec`). The current behavior of each capability is in `openspec/specs/`, in-flight changes in `openspec/changes/`, and project-wide constraints in `openspec/config.yaml`. Known gaps between the app and earlier intentions are listed in `openspec/changes/archive/2026-11-30-baseline-current-behavior/design.md`.
 
 The spec-kit feature specs below are frozen history:
 

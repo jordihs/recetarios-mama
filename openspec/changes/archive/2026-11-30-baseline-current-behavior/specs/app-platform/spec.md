@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the cross-cutting constraints of the app: a local-only, single-user, Spanish-language app for Windows, Linux and Android, where it keeps its data, how stored data survives upgrades, and its settings.
+Defines the cross-cutting constraints of the app: a local-only, single-user, Spanish-language app for Windows and Android, where it keeps its data, how stored data survives upgrades, and its settings.
 
 ## ADDED Requirements
 
@@ -21,14 +21,14 @@ All user-facing text and messages SHALL be in Spanish, including editor toolbar 
 - **THEN** its tooltip is in Spanish
 
 ### Requirement: Supported platforms
-The app SHALL run on Windows, Linux and Android with the same features on each. Releases ship a Windows installer and an Android APK.
+The app SHALL run on Windows and Android with the same features on each. Releases ship a Windows installer and an Android APK.
 
 #### Scenario: Same library on two devices
 - **WHEN** a library exported on Windows is restored on Android
 - **THEN** books, recipes and images are available on Android
 
 ### Requirement: Data location
-The app SHALL keep its database and images in `%LOCALAPPDATA%\recetarios-mama` on Windows, `$XDG_DATA_HOME/recetarios-mama` (or `~/.local/share/recetarios-mama`) on Linux, and the app's private documents folder on Android.
+The app SHALL keep its database and images in `%LOCALAPPDATA%\recetarios-mama` on Windows, `$XDG_DATA_HOME/recetarios-mama`, and the app's private documents folder on Android.
 
 #### Scenario: Reinstall on Windows
 - **WHEN** the Windows app is reinstalled or upgraded
