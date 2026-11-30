@@ -10,7 +10,7 @@ Baseline: 82 tests at commit `37d429e`. One row per scenario in `openspec/specs/
 | Scenario | Existing | Target |
 |---|---|---|
 | No network | No | U (static check: no network packages/permissions in the app) |
-| Editor tooltips | No | W |
+| Editor tooltips | Yes (`markdown_editor_test`: toolbar tooltips in Spanish; missed in the first inventory) | — |
 | Same library on two devices | Partial (golden restore, desktop only) | A (restore golden archive) |
 | Reinstall on Windows | No | U (data-folder resolution per platform/env) |
 | Upgrade to the favorites version | No | U (open a v2 database fixture, check content kept and favorites empty) |

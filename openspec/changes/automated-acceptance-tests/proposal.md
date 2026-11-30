@@ -21,7 +21,7 @@ None.
 
 ### Modified Capabilities
 
-None. Test infrastructure and internal seams only; no user-visible behavior changes (`skip_specs: true`).
+- `content-editing`: one scenario corrected. "Image inside a table cell" described inserting at a cursor inside a table cell, which the editor no longer allows (tables are edited in the table dialog); it now describes the dialog's "Insertar imagen aquí". Found while writing its test; no behavior change.
 
 ## Impact
 

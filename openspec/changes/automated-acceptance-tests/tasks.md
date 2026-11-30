@@ -16,7 +16,7 @@
 ## 3. Unit, widget and PDF tests
 
 - [x] 3.1 Unit: no network packages; data-folder resolution; v2-database upgrade fixture; image store dedupe and GIF detection; restore clears favorites; accent-insensitive search
-- [ ] 3.2 Widget: editor tooltips in Spanish; boot failure screen; retry on load error; image into table cell; unsaved-changes dialog; table dialog add column / cancel; source-only fallback; wide table scrolls; no heart on books; long title ellipsis; search "no results"
+- [x] 3.2 Widget: editor tooltips in Spanish; boot failure screen; retry on load error; image into table cell; unsaved-changes dialog; table dialog add column / cancel; source-only fallback; wide table scrolls; no heart on books; long title ellipsis; search "no results"
 - [x] 3.3 PDF (`test/data/pdf_service_test.dart`): skip images, recipes start on new pages, accented title
 
 ## 4. Windows integration suite (`frontend/integration_test/`)
