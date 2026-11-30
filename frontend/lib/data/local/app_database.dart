@@ -51,24 +51,43 @@ class AppDatabase {
   }
 
   static Future<String> _resolveDataDir() async {
-    if (!kIsWeb && Platform.isWindows) {
-      final local = Platform.environment['LOCALAPPDATA'];
-      if (local != null && local.isNotEmpty) {
-        return p.join(local, 'recetarios-mama');
-      }
-    }
-    if (!kIsWeb && Platform.isLinux) {
-      final xdg = Platform.environment['XDG_DATA_HOME'];
-      if (xdg != null && xdg.isNotEmpty) {
-        return p.join(xdg, 'recetarios-mama');
-      }
-      final home = Platform.environment['HOME'];
-      if (home != null && home.isNotEmpty) {
-        return p.join(home, '.local', 'share', 'recetarios-mama');
-      }
-    }
+    final fromEnv = kIsWeb
+        ? null
+        : dataDirFromEnvironment(
+            isWindows: Platform.isWindows,
+            isLinux: Platform.isLinux,
+            environment: Platform.environment,
+          );
+    if (fromEnv != null) return fromEnv;
     final dir = await getApplicationDocumentsDirectory();
     return p.join(dir.path, 'recetarios-mama');
+  }
+
+  /// The data folder for Windows and Linux, from environment variables, or
+  /// null when the platform-specific documents folder should be used
+  /// (Android, or no usable variable). Pure so it can be unit tested.
+  @visibleForTesting
+  static String? dataDirFromEnvironment({
+    required bool isWindows,
+    required bool isLinux,
+    required Map<String, String> environment,
+  }) {
+    String? nonEmpty(String key) {
+      final v = environment[key];
+      return (v == null || v.isEmpty) ? null : v;
+    }
+
+    if (isWindows) {
+      final local = nonEmpty('LOCALAPPDATA');
+      if (local != null) return p.join(local, 'recetarios-mama');
+    }
+    if (isLinux) {
+      final xdg = nonEmpty('XDG_DATA_HOME');
+      if (xdg != null) return p.join(xdg, 'recetarios-mama');
+      final home = nonEmpty('HOME');
+      if (home != null) return p.join(home, '.local', 'share', 'recetarios-mama');
+    }
+    return null;
   }
 
   static Future<void> _createSchema(Database db, int version) async {

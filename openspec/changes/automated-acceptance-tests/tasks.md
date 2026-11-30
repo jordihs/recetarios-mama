@@ -10,12 +10,12 @@
 - [x] 2.2 Add `PlatformServices` + `platformServicesProvider` with a pass-through default implementation (pickFile, pickSaveLocation, pickDirectory, openInOs, androidExportDirectory)
 - [x] 2.3 Route the 10 call sites through the provider: `book_form_screen`, `chapter_form_screen`, `recipe_edit_form`, `markdown_editor`, `table_editor_dialog`, `settings_screen`, `library_transfer_flow` (×2 + Android export dir), `export_book_pdf`, `print_dialog`
 - [x] 2.4 Add optional `compress` flag to `PdfService` (default true)
-- [ ] 2.5 Add `FakePlatformServices` test helper (scripted picks, recorded opens)
+- [x] 2.5 Add `FakePlatformServices` test helper (scripted picks, recorded opens)
 - [ ] 2.6 Run `flutter analyze` and the existing suite; manually confirm on Windows that pickers and "open PDF" still work
 
 ## 3. Unit, widget and PDF tests
 
-- [ ] 3.1 Unit: no network packages; data-folder resolution; v2-database upgrade fixture; image store dedupe and GIF detection; restore clears favorites; accent-insensitive search
+- [x] 3.1 Unit: no network packages; data-folder resolution; v2-database upgrade fixture; image store dedupe and GIF detection; restore clears favorites; accent-insensitive search
 - [ ] 3.2 Widget: editor tooltips in Spanish; boot failure screen; retry on load error; image into table cell; unsaved-changes dialog; table dialog add column / cancel; source-only fallback; wide table scrolls; no heart on books; long title ellipsis; search "no results"
 - [ ] 3.3 PDF (`test/data/pdf_service_test.dart`): skip images, recipes start on new pages, accented title
 
