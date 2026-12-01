@@ -36,6 +36,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chapters => 'Capítulos';
 
   @override
+  String get bookIndex => 'Índice';
+
+  @override
+  String get expand => 'Desplegar';
+
+  @override
+  String get collapse => 'Plegar';
+
+  @override
   String get addChapter => 'Añadir capítulo';
 
   @override

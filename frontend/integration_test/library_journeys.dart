@@ -17,6 +17,10 @@ void main() {
   Finder cardOf(String title) =>
       find.ancestor(of: find.text(title), matching: find.byType(Card)).first;
 
+  /// A title inside a card (the book page's index repeats chapter titles).
+  Finder cardTitle(String title) =>
+      find.descendant(of: find.byType(Card), matching: find.text(title));
+
   testWidgets(
       'library-browsing: App start / library-structure: Create a book, '
       'Add a subchapter, New recipe opens in edit mode', (tester) async {
@@ -82,10 +86,13 @@ void main() {
     await tester.timedDrag(handle, Offset(0, rowHeight * 2.6), const Duration(milliseconds: 800));
     await h.settle();
 
-    // Reading order on screen (top to bottom, then left to right).
+    // Reading order of the cards (top to bottom, then left to right); the
+    // book page's index repeats chapter titles, so look inside cards only.
+    Finder inCard(String title) =>
+        find.descendant(of: find.byType(Card), matching: find.text(title));
     List<String> order(List<String> titles) => [...titles]..sort((p, q) {
-        final a = tester.getTopLeft(find.text(p));
-        final b = tester.getTopLeft(find.text(q));
+        final a = tester.getTopLeft(inCard(p));
+        final b = tester.getTopLeft(inCard(q));
         return a.dy != b.dy ? a.dy.compareTo(b.dy) : a.dx.compareTo(b.dx);
       });
 
@@ -117,13 +124,13 @@ void main() {
     await h.openCardMenu('Se va');
     await h.tapText('Eliminar capítulo');
     await h.tapText('Cancelar');
-    expect(find.text('Se va'), findsOneWidget);
-    // Delete a chapter
+    expect(cardTitle('Se va'), findsOneWidget);
+    // Delete a chapter (gone from its card and from the book's index)
     await h.openCardMenu('Se va');
     await h.tapText('Eliminar capítulo');
     await h.tapText('Eliminar');
     expect(find.text('Se va'), findsNothing);
-    expect(find.text('Se queda'), findsOneWidget);
+    expect(cardTitle('Se queda'), findsOneWidget);
 
     // Its subchapter's recipe is gone from favorites and from search too.
     await h.back();
@@ -169,6 +176,54 @@ void main() {
     await h.waitFor(find.byType(Image));
     await h.back();
     await h.waitFor(find.descendant(of: cardOf('Tortilla'), matching: find.byType(Image)));
+  });
+
+  testWidgets(
+      'library-browsing: Open a chapter from the index, Open a recipe from the index, '
+      'Index follows the contents, Reopening the book', (tester) async {
+    final h = await AppHarness.start(tester);
+    final repo = h.repo;
+    final b = await repo.createBook(title: 'Libro');
+    final setas = await repo.createChapter(b.id, title: 'Setas');
+    final boletus = await repo.createChapter(b.id, title: 'Boletus', parentChapterId: setas.id);
+    await repo.createRecipe(boletus.id, {'title': 'Boletus a la plancha'});
+    await repo.createRecipe(setas.id, {'title': 'Setas al ajillo'});
+    await h.restart();
+
+    await h.tapText('Libro');
+    await h.waitFor(find.text('Índice'));
+    expect(find.text('Boletus'), findsNothing, reason: 'collapsed by default');
+
+    // Open a chapter from the index.
+    await h.tapTooltip('Desplegar');
+    await h.tapText('Boletus');
+    await h.waitFor(find.text('Boletus a la plancha'));
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Boletus')), findsOneWidget);
+    await h.back();
+    await h.waitFor(find.text('Índice'));
+    expect(find.text('Boletus'), findsOneWidget, reason: 'still expanded after going back');
+
+    // Open a recipe from the index.
+    await h.tapTooltip('Desplegar');
+    await h.tapText('Boletus a la plancha');
+    await h.waitFor(find.byTooltip('Editar'));
+
+    // Index follows the contents: rename the recipe, go back.
+    await h.tapTooltip('Editar');
+    await h.enterText(find.byType(TextField), 'Boletus asados');
+    await h.tapText('Guardar');
+    await h.waitFor(find.byTooltip('Editar'));
+    await h.back();
+    await h.waitFor(find.text('Boletus asados'));
+    expect(find.text('Boletus a la plancha'), findsNothing);
+    expect(find.text('Setas al ajillo'), findsOneWidget);
+
+    // Reopening the book: collapsed again.
+    await h.back();
+    await h.tapText('Libro');
+    await h.waitFor(find.text('Índice'));
+    expect(find.text('Boletus'), findsNothing);
+    expect(find.text('Boletus asados'), findsNothing);
   });
 
   testWidgets('content-editing: Content round-trip', (tester) async {

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:recetarios/data/book_index.dart';
 import 'package:recetarios/data/local/image_store.dart';
 import 'package:recetarios/data/local/local_repository.dart';
 import 'package:recetarios/data/local/settings_store.dart';
@@ -21,12 +22,16 @@ class PdfService {
   /// [compress] is true in the app; tests pass false so page objects and
   /// text can be inspected in the output file. [fontLoader] defaults to the
   /// app's asset bundle; tests read the same files from disk.
-  PdfService(ImageStore imageStore, LocalRepository repo, SettingsStore settings,
-      {this.compress = true, FontLoader? fontLoader})
-      : _imageStore = imageStore,
-        _repo = repo,
-        _settings = settings,
-        _fontLoader = fontLoader ?? rootBundle.load;
+  PdfService(
+    ImageStore imageStore,
+    LocalRepository repo,
+    SettingsStore settings, {
+    this.compress = true,
+    FontLoader? fontLoader,
+  }) : _imageStore = imageStore,
+       _repo = repo,
+       _settings = settings,
+       _fontLoader = fontLoader ?? rootBundle.load;
 
   /// Embedded PDF typeface (see assets/fonts/README.md).
   static const regularFontAsset = 'assets/fonts/Lora-Regular.ttf';
@@ -47,18 +52,18 @@ class PdfService {
   /// Lora Regular/Bold/Italic/Bold Italic as the document theme, loaded once
   /// per service.
   Future<pw.ThemeData> _loadTheme() => _theme ??= () async {
-        final regular = await _fontLoader(regularFontAsset);
-        final bold = await _fontLoader(boldFontAsset);
-        final italic = await _fontLoader(italicFontAsset);
-        final boldItalic = await _fontLoader(boldItalicFontAsset);
-        _boldMetrics = TtfParser(bold);
-        return pw.ThemeData.withFont(
-          base: pw.Font.ttf(regular),
-          bold: pw.Font.ttf(bold),
-          italic: pw.Font.ttf(italic),
-          boldItalic: pw.Font.ttf(boldItalic),
-        );
-      }();
+    final regular = await _fontLoader(regularFontAsset);
+    final bold = await _fontLoader(boldFontAsset);
+    final italic = await _fontLoader(italicFontAsset);
+    final boldItalic = await _fontLoader(boldItalicFontAsset);
+    _boldMetrics = TtfParser(bold);
+    return pw.ThemeData.withFont(
+      base: pw.Font.ttf(regular),
+      bold: pw.Font.ttf(bold),
+      italic: pw.Font.ttf(italic),
+      boldItalic: pw.Font.ttf(boldItalic),
+    );
+  }();
 
   Future<pw.Document> _newDocument() async =>
       pw.Document(compress: compress, theme: await _loadTheme());
@@ -66,7 +71,9 @@ class PdfService {
   /// A flowing section (recipe, chapter, book opening). Trailing spacers are
   /// dropped: when the content ends within a spacer's height of the bottom
   /// margin, MultiPage would start a page holding only that spacer.
-  pw.MultiPage _section(List<pw.Widget> widgets) {
+  /// Book sections are [numbered] with a page-number footer; recipe PDFs
+  /// are not.
+  pw.MultiPage _section(List<pw.Widget> widgets, {bool numbered = false}) {
     final content = [...widgets];
     while (content.isNotEmpty && content.last is pw.SizedBox) {
       content.removeLast();
@@ -74,6 +81,7 @@ class PdfService {
     return pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(40),
+      footer: numbered ? _pageNumber : null,
       build: (context) => content,
     );
   }
@@ -90,11 +98,15 @@ class PdfService {
     final path = p.join(dir, _sanitize('${recipe.title}.pdf'));
 
     final pdf = await _newDocument();
-    pdf.addPage(_section(_buildRecipePage(
-      recipe,
-      includeIntroduction: includeIntroduction,
-      includeImages: includeImages,
-    )));
+    pdf.addPage(
+      _section(
+        _buildRecipePage(
+          recipe,
+          includeIntroduction: includeIntroduction,
+          includeImages: includeImages,
+        ),
+      ),
+    );
 
     await File(path).writeAsBytes(await pdf.save());
     return path;
@@ -112,43 +124,84 @@ class PdfService {
     final cover = book.coverImage == null
         ? null
         : _image(book.coverImage!, maxWidth: 400, maxHeight: 480);
-    pdf.addPage(pw.Page(
-      pageFormat: PdfPageFormat.a4,
-      build: (context) => pw.Center(
-        child: pw.Column(
-          mainAxisAlignment: pw.MainAxisAlignment.center,
-          children: [
-            pw.Text(book.title,
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        build: (context) => pw.Center(
+          child: pw.Column(
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.Text(
+                book.title,
                 textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(fontSize: 32, fontWeight: pw.FontWeight.bold)),
-            if (cover != null) ...[pw.SizedBox(height: 32), cover],
-          ],
+                style: pw.TextStyle(fontSize: 32, fontWeight: pw.FontWeight.bold),
+              ),
+              if (cover != null) ...[pw.SizedBox(height: 32), cover],
+            ],
+          ),
         ),
       ),
-    ));
+    );
 
     // Presentation and note, formatted, on the following page(s).
-    final opening = [
-      ..._markdownToPdf(book.presentation),
-      ..._noteSection(book.note),
-    ];
-    if (opening.isNotEmpty) pdf.addPage(_section(opening));
+    final opening = [..._markdownToPdf(book.presentation), ..._noteSection(book.note)];
+    if (opening.isNotEmpty) pdf.addPage(_section(opening, numbered: true));
+    final pages = pdf.document.pdfPageList.pages;
+    final openingEnd = pages.length;
 
-    // Chapters in screen order: each chapter, then its sub-chapters, then its recipes.
-    Future<void> addChapter(ItemSummary summary, int depth) async {
-      final chapter = await _repo.getChapter(summary.id);
-      _addChapterSection(pdf, chapter, depth);
-      for (final sub in await _repo.listChapters(bookId, parentChapterId: chapter.id)) {
-        await addChapter(sub, depth + 1);
-      }
-      for (final item in await _repo.listRecipes(chapter.id)) {
-        final recipe = await _repo.getRecipe(item.id);
-        pdf.addPage(_section(_buildRecipePage(recipe)));
+    // Chapters and recipes in index order (each chapter, then its
+    // sub-chapters, then its recipes), recording where each one starts.
+    final entries = await buildBookIndex(
+      bookId,
+      listChapters: (bookId, parentId) => _repo.listChapters(bookId, parentChapterId: parentId),
+      listRecipes: _repo.listRecipes,
+    );
+    final starts = <int>[];
+    for (var i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      starts.add(pages.length);
+      if (entry.isChapter) {
+        _addChapterSection(pdf, await _repo.getChapter(entry.id), entry.depth, anchor: 'e$i');
+      } else {
+        pdf.addPage(
+          _section(
+            _buildRecipePage(await _repo.getRecipe(entry.id), anchor: 'e$i'),
+            numbered: true,
+          ),
+        );
       }
     }
 
-    for (final chapter in await _repo.listChapters(bookId)) {
-      await addChapter(chapter, 0);
+    // The index goes after the opening. Its own length shifts every page
+    // number, so measure it first (in a scratch document) and then insert it;
+    // page-number footers are drawn at save time, from final positions.
+    if (entries.isNotEmpty) {
+      var indexPages = 1;
+      for (var round = 0; round < 5; round++) {
+        final scratch = await _newDocument();
+        scratch.addPage(_indexSection(entries, starts, indexPages));
+        final measured = scratch.document.pdfPageList.pages.length;
+        if (measured == indexPages) break;
+        indexPages = measured;
+      }
+      final before = pages.length;
+      pdf.addPage(_indexSection(entries, starts, indexPages), index: openingEnd);
+      if (pages.length - before != indexPages) {
+        throw StateError('Book index took ${pages.length - before} pages, expected $indexPages');
+      }
+      // Sidebar bookmarks: "Índice", then the book's tree, nested by level.
+      // Built here from the entries rather than by outline widgets, which
+      // would be created in layout order (single pages lay out at save time).
+      final root = pdf.document.outline;
+      root.add(PdfOutline(pdf.document, title: 'Índice', anchor: _indexDest));
+      final parents = <PdfOutline>[root]; // parents[d]: where depth d goes
+      for (var i = 0; i < entries.length; i++) {
+        final entry = entries[i];
+        final item = PdfOutline(pdf.document, title: entry.title, anchor: 'e$i');
+        parents.length = entry.depth + 1;
+        parents[entry.depth].add(item);
+        if (entry.isChapter) parents.add(item);
+      }
     }
 
     await File(path).writeAsBytes(await pdf.save());
@@ -158,29 +211,129 @@ class PdfService {
   /// A chapter's own page(s): title (smaller for deeper levels), cover
   /// image, formatted introduction and note. A chapter with nothing but a
   /// title keeps a centred title page.
-  void _addChapterSection(pw.Document pdf, ChapterDetail chapter, int depth) {
-    final title = pw.Text(chapter.title,
+  void _addChapterSection(pw.Document pdf, ChapterDetail chapter, int depth, {String? anchor}) {
+    final title = _anchored(
+      anchor,
+      pw.Text(
+        chapter.title,
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(
-            fontSize: const [24.0, 20.0, 18.0][depth.clamp(0, 2)], fontWeight: pw.FontWeight.bold));
+          fontSize: const [24.0, 20.0, 18.0][depth.clamp(0, 2)],
+          fontWeight: pw.FontWeight.bold,
+        ),
+      ),
+    );
     final cover = chapter.coverImage == null
         ? null
         : _image(chapter.coverImage!, maxWidth: 400, maxHeight: 300);
     final body = [..._markdownToPdf(chapter.presentation), ..._noteSection(chapter.note)];
 
     if (cover == null && body.isEmpty) {
-      pdf.addPage(pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        build: (context) => pw.Center(child: title),
-      ));
+      pdf.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(40),
+          build: (context) => pw.Column(
+            children: [
+              pw.Expanded(child: pw.Center(child: title)),
+              _pageNumber(context),
+            ],
+          ),
+        ),
+      );
       return;
     }
-    pdf.addPage(_section([
-      pw.Center(child: title),
+    pdf.addPage(
+      _section([
+        pw.Center(child: title),
+        pw.SizedBox(height: 16),
+        if (cover != null) ...[pw.Center(child: cover), pw.SizedBox(height: 16)],
+        ...body,
+      ], numbered: true),
+    );
+  }
+
+  /// [child] as a named destination (target of index links and bookmarks)
+  /// when [anchor] is given.
+  pw.Widget _anchored(String? anchor, pw.Widget child) =>
+      anchor == null ? child : pw.Anchor(name: anchor, child: child);
+
+  /// Page-number footer of book pages: centred, small and grey.
+  pw.Widget _pageNumber(pw.Context context) => pw.Container(
+    alignment: pw.Alignment.center,
+    margin: const pw.EdgeInsets.only(top: 8),
+    child: pw.Text(
+      '${context.pageNumber}',
+      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+    ),
+  );
+
+  static const _indexDest = 'indice';
+
+  /// The book index: "Índice", then one line per entry, indented by level,
+  /// with a dot leader to the number of the page where the entry starts
+  /// ([starts] are 0-based pages counted without the index, which takes
+  /// [indexPages] pages), each line linking to its entry's bookmark.
+  pw.MultiPage _indexSection(List<BookIndexEntry> entries, List<int> starts, int indexPages) {
+    pw.Widget line(int i) {
+      final entry = entries[i];
+      final style = entry.isChapter ? pw.TextStyle(fontWeight: pw.FontWeight.bold) : null;
+      final number = '${starts[i] + indexPages + 1}';
+      final indent = _indexIndent * entry.depth;
+      // The title is broken into lines here (measured with the font's own
+      // glyph widths), so the last line is known: it gets the dot leader,
+      // filling the gap between its end and the number at the right margin.
+      final titleLines = _wrapWords(
+        entry.title,
+        _contentWidth - indent - _emWidth(number) * _bodySize - 2 * _leaderGap - _minLeader,
+      );
+      return pw.Padding(
+        padding: pw.EdgeInsets.only(left: indent, bottom: 4),
+        child: pw.Link(
+          destination: 'e$i',
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              for (final text in titleLines.sublist(0, titleLines.length - 1))
+                pw.Text(text, style: style),
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(titleLines.last, style: style),
+                  pw.Expanded(
+                    child: pw.Container(
+                      height: 1,
+                      margin: const pw.EdgeInsets.fromLTRB(_leaderGap, 0, _leaderGap, 3),
+                      decoration: const pw.BoxDecoration(
+                        border: pw.Border(
+                          bottom: pw.BorderSide(
+                            color: PdfColors.grey600,
+                            width: 0.8,
+                            style: pw.BorderStyle.dotted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Numbers in one weight for every entry; only titles
+                  // tell chapters (bold) from recipes.
+                  pw.Text(number),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return _section([
+      _anchored(
+        _indexDest,
+        pw.Text('Índice', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
+      ),
       pw.SizedBox(height: 16),
-      if (cover != null) ...[pw.Center(child: cover), pw.SizedBox(height: 16)],
-      ...body,
-    ]));
+      for (var i = 0; i < entries.length; i++) line(i),
+    ], numbered: true);
   }
 
   /// "Notas" heading and the note text; empty when there is no note.
@@ -239,10 +392,13 @@ class PdfService {
     Recipe recipe, {
     bool includeIntroduction = true,
     bool includeImages = true,
+    String? anchor,
   }) {
     final widgets = <pw.Widget>[];
-    final title = pw.Text(recipe.title,
-        style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold));
+    final title = _anchored(
+      anchor,
+      pw.Text(recipe.title, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
+    );
     final ingredients = _ingredientWidgets(recipe.ingredients);
     final photo = includeImages && recipe.image != null
         ? _image(recipe.image!, maxWidth: _photoWidth, maxHeight: _photoMaxHeight)
@@ -256,30 +412,29 @@ class PdfService {
       // starts below it. A Row can't split across pages, so very long
       // ingredient lists flow below the photo instead of beside it.
       final ingredientsBeside = _ingredientLines(recipe.ingredients) <= _maxLinesBesidePhoto;
-      widgets.add(pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                title,
-                pw.SizedBox(height: 12),
-                if (ingredientsBeside) ...ingredients,
-              ],
+      widgets.add(
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [title, pw.SizedBox(height: 12), if (ingredientsBeside) ...ingredients],
+              ),
             ),
-          ),
-          pw.SizedBox(width: 16),
-          photo,
-        ],
-      ));
+            pw.SizedBox(width: 16),
+            photo,
+          ],
+        ),
+      );
       widgets.add(pw.SizedBox(height: 12));
       if (ingredientsBeside) ingredients.clear();
     }
 
     if (includeIntroduction && recipe.introduction.isNotEmpty) {
-      widgets.add(pw.Text('Introducción',
-          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)));
+      widgets.add(
+        pw.Text('Introducción', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+      );
       widgets.add(pw.SizedBox(height: 6));
       widgets.addAll(_markdownToPdf(recipe.introduction, includeImages: includeImages));
       widgets.add(pw.SizedBox(height: 12));
@@ -288,16 +443,18 @@ class PdfService {
     widgets.addAll(ingredients);
 
     if (recipe.preparation.isNotEmpty) {
-      widgets.add(pw.Text('Preparación',
-          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)));
+      widgets.add(
+        pw.Text('Preparación', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+      );
       widgets.add(pw.SizedBox(height: 6));
       widgets.addAll(_markdownToPdf(recipe.preparation, includeImages: includeImages));
       widgets.add(pw.SizedBox(height: 12));
     }
 
     if (recipe.note != null && recipe.note!.isNotEmpty) {
-      widgets.add(pw.Text('Notas',
-          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)));
+      widgets.add(
+        pw.Text('Notas', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+      );
       widgets.add(pw.SizedBox(height: 6));
       widgets.addAll(_markdownToPdf(recipe.note!, includeImages: includeImages));
     }
@@ -308,12 +465,12 @@ class PdfService {
   /// A list item: "•" in a fixed-width column, so wrapped lines align with
   /// the item text (hanging indent).
   pw.Widget _bullet(pw.Widget item) => pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.SizedBox(width: 12, child: pw.Text('•')),
-          pw.Expanded(child: item),
-        ],
-      );
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.SizedBox(width: 12, child: pw.Text('•')),
+      pw.Expanded(child: item),
+    ],
+  );
 
   /// Markdown inline text with bold, italic and bold italic, parsed by the
   /// same `markdown` package the screens use. Other inline elements (links,
@@ -330,13 +487,15 @@ class PdfService {
           }
           walk(node.children ?? const [], bold || node.tag == 'strong', italic || node.tag == 'em');
         } else if (node.textContent.isNotEmpty) {
-          spans.add(pw.TextSpan(
-            text: node.textContent,
-            style: pw.TextStyle(
-              fontWeight: bold ? pw.FontWeight.bold : null,
-              fontStyle: italic ? pw.FontStyle.italic : null,
+          spans.add(
+            pw.TextSpan(
+              text: node.textContent,
+              style: pw.TextStyle(
+                fontWeight: bold ? pw.FontWeight.bold : null,
+                fontStyle: italic ? pw.FontStyle.italic : null,
+              ),
             ),
-          ));
+          );
         }
       }
     }
@@ -358,6 +517,28 @@ class PdfService {
   static const _minTableSize = 7.0;
   static const _cellPadding = 4.0;
   static const _cellImageMaxHeight = 200.0;
+
+  static const _indexIndent = 14.0; // per level
+  static const _leaderGap = 4.0; // between the dots and the text either side
+  static const _minLeader = 24.0; // shortest dot leader
+
+  /// [text] broken into lines no wider than [maxWidth] points at the body
+  /// size, measured in Lora Bold (the widest face, so lines in the regular
+  /// face fit too). A word longer than a line gets a line of its own.
+  List<String> _wrapWords(String text, double maxWidth) {
+    final lines = <String>[];
+    var current = '';
+    for (final word in text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty)) {
+      final candidate = current.isEmpty ? word : '$current $word';
+      if (current.isNotEmpty && _emWidth(candidate) * _bodySize > maxWidth) {
+        lines.add(current);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    return [...lines, current];
+  }
 
   /// Width of [word] in em of Lora Bold (the widest face).
   double _emWidth(String word) {
@@ -401,13 +582,13 @@ class PdfService {
     final widths = [for (final n in needed) n / totalNeeded * _contentWidth];
 
     pw.TableRow tableRow(List<String> cells, {bool header = false}) => pw.TableRow(
-          repeat: header,
-          decoration: header ? const pw.BoxDecoration(color: PdfColors.grey200) : null,
-          children: [
-            for (var c = 0; c < cols; c++)
-              _tableCell(cells[c], widths[c], size, header: header, includeImages: includeImages),
-          ],
-        );
+      repeat: header,
+      decoration: header ? const pw.BoxDecoration(color: PdfColors.grey200) : null,
+      children: [
+        for (var c = 0; c < cols; c++)
+          _tableCell(cells[c], widths[c], size, header: header, includeImages: includeImages),
+      ],
+    );
 
     return pw.Table(
       border: pw.TableBorder.all(color: PdfColors.grey600, width: 0.5),
@@ -421,10 +602,18 @@ class PdfService {
 
   /// A table cell: its images (scaled to the column, captioned) or, with
   /// images excluded, just their captions; then its text.
-  pw.Widget _tableCell(String cell, double width, double size,
-      {required bool header, required bool includeImages}) {
+  pw.Widget _tableCell(
+    String cell,
+    double width,
+    double size, {
+    required bool header,
+    required bool includeImages,
+  }) {
     final style = pw.TextStyle(
-        fontSize: size, fontWeight: header ? pw.FontWeight.bold : null, lineSpacing: 1);
+      fontSize: size,
+      fontWeight: header ? pw.FontWeight.bold : null,
+      lineSpacing: 1,
+    );
     final children = <pw.Widget>[];
     for (final m in _imageToken.allMatches(cell)) {
       final caption = m[1]!.trim();
@@ -432,8 +621,11 @@ class PdfService {
         if (caption.isNotEmpty) children.add(_inline(caption, style: style));
         continue;
       }
-      final image = _image(m[2]!,
-          maxWidth: width - 2 * _cellPadding, maxHeight: _cellImageMaxHeight);
+      final image = _image(
+        m[2]!,
+        maxWidth: width - 2 * _cellPadding,
+        maxHeight: _cellImageMaxHeight,
+      );
       if (image == null) continue; // missing file: skipped, as elsewhere
       children.add(image);
       if (caption.isNotEmpty) {
@@ -477,22 +669,34 @@ class PdfService {
         while (end < lines.length && _isTableLine(lines[end])) {
           end++;
         }
-        widgets.add(_table(TableData.fromMarkdown(lines.sublist(i, end).join('\n')),
-            includeImages: includeImages));
+        widgets.add(
+          _table(
+            TableData.fromMarkdown(lines.sublist(i, end).join('\n')),
+            includeImages: includeImages,
+          ),
+        );
         widgets.add(pw.SizedBox(height: 6));
         i = end - 1;
         continue;
       }
       if (line.startsWith('## ')) {
         flushBuffer();
-        widgets.add(_inline(line.substring(3),
-            style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)));
+        widgets.add(
+          _inline(
+            line.substring(3),
+            style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+          ),
+        );
         continue;
       }
       if (line.startsWith('### ')) {
         flushBuffer();
-        widgets.add(_inline(line.substring(4),
-            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)));
+        widgets.add(
+          _inline(
+            line.substring(4),
+            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          ),
+        );
         continue;
       }
       if (line.startsWith('- ') || line.startsWith('* ')) {
@@ -526,6 +730,5 @@ class PdfService {
     return widgets;
   }
 
-  static String _sanitize(String name) =>
-      name.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
+  static String _sanitize(String name) => name.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
 }

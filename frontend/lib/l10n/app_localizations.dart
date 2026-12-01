@@ -142,6 +142,24 @@ abstract class AppLocalizations {
   /// **'Capítulos'**
   String get chapters;
 
+  /// No description provided for @bookIndex.
+  ///
+  /// In es, this message translates to:
+  /// **'Índice'**
+  String get bookIndex;
+
+  /// No description provided for @expand.
+  ///
+  /// In es, this message translates to:
+  /// **'Desplegar'**
+  String get expand;
+
+  /// No description provided for @collapse.
+  ///
+  /// In es, this message translates to:
+  /// **'Plegar'**
+  String get collapse;
+
   /// No description provided for @addChapter.
   ///
   /// In es, this message translates to:

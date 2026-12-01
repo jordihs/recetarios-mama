@@ -13,6 +13,7 @@ import 'package:recetarios/data/local/pdf_service.dart';
 import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
 import 'package:recetarios/features/chapters/chapter_list_screen.dart';
+import 'package:recetarios/features/recipes/recipe_list_section.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 import 'package:recetarios/widgets/item_card.dart';
 
@@ -24,12 +25,16 @@ Future<Widget> _wrap(
   String bookPresentation = '',
   String chapterPresentation = '',
   PdfService? pdfService,
+  Map<String, List<ItemSummary>> recipesByChapter = const {},
 }) async {
   final imageStore = await testImageStore();
   return ProviderScope(
     overrides: [
       imageStoreProvider.overrideWithValue(imageStore),
       if (pdfService != null) pdfServiceProvider.overrideWithValue(pdfService),
+      recipeListProvider.overrideWith(
+        (ref, chapterId) async => recipesByChapter[chapterId] ?? <ItemSummary>[],
+      ),
       favoriteRecipeIdsProvider.overrideWith((ref) async => <String>{}),
       favoriteChapterIdsProvider.overrideWith((ref) async => <String>{}),
       chapterListProvider.overrideWith(
@@ -191,6 +196,122 @@ void main() {
     expect(find.byTooltip(_exportTooltip), findsNothing);
   });
 
+  // Setas > Boletus > Boletus a la plancha; Setas > Setas al ajillo; Postres (empty).
+  final setasTree = <String?, List<ItemSummary>>{
+    null: [ItemSummary(id: 'setas', title: 'Setas'), ItemSummary(id: 'postres', title: 'Postres')],
+    'setas': [ItemSummary(id: 'boletus', title: 'Boletus')],
+  };
+  final setasRecipes = <String, List<ItemSummary>>{
+    'setas': [ItemSummary(id: 'r1', title: 'Setas al ajillo')],
+    'boletus': [ItemSummary(id: 'r2', title: 'Boletus a la plancha')],
+  };
+  Finder indexEntry(String title) =>
+      find.descendant(of: find.byKey(const Key('book-index')), matching: find.text(title));
+
+  testWidgets('library-browsing: Open a book', (tester) async {
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1'),
+      chaptersByParent: setasTree,
+      recipesByChapter: setasRecipes,
+      bookPresentation: 'Presentación del libro.',
+    ));
+    await tester.pumpAndSettle();
+
+    final presentation = tester.getTopLeft(find.textContaining('Presentación del libro.')).dy;
+    final index = tester.getTopLeft(find.text('Índice')).dy;
+    final chapters = tester.getTopLeft(find.text('Capítulos')).dy;
+    expect(presentation, lessThan(index));
+    expect(index, lessThan(chapters));
+  });
+
+  testWidgets('library-browsing: Collapsed by default', (tester) async {
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1'),
+      chaptersByParent: setasTree,
+      recipesByChapter: setasRecipes,
+    ));
+    await tester.pumpAndSettle();
+
+    expect(indexEntry('Setas'), findsOneWidget);
+    expect(indexEntry('Postres'), findsOneWidget);
+    expect(indexEntry('Boletus'), findsNothing);
+    expect(indexEntry('Setas al ajillo'), findsNothing);
+    // Only "Setas" has contents, so only it gets an expand button.
+    expect(find.byTooltip('Desplegar'), findsOneWidget);
+  });
+
+  testWidgets('library-browsing: Indented entries in order', (tester) async {
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1'),
+      chaptersByParent: setasTree,
+      recipesByChapter: setasRecipes,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Desplegar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Desplegar'));
+    await tester.pumpAndSettle();
+
+    final titles = ['Setas', 'Boletus', 'Boletus a la plancha', 'Setas al ajillo', 'Postres'];
+    final tops = titles.map((t) => tester.getTopLeft(indexEntry(t)).dy).toList();
+    for (var i = 1; i < tops.length; i++) {
+      expect(tops[i], greaterThan(tops[i - 1]), reason: '${titles[i]} after ${titles[i - 1]}');
+    }
+    double left(String t) => tester.getTopLeft(indexEntry(t)).dx;
+    expect(left('Boletus'), greaterThan(left('Setas')));
+    expect(left('Boletus a la plancha'), greaterThan(left('Boletus')));
+    expect(left('Setas al ajillo'), greaterThan(left('Setas')));
+    expect(left('Postres'), left('Setas'));
+  });
+
+  testWidgets('library-browsing: Expand and collapse', (tester) async {
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1'),
+      chaptersByParent: setasTree,
+      recipesByChapter: setasRecipes,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Desplegar'));
+    await tester.pumpAndSettle();
+    expect(indexEntry('Boletus'), findsOneWidget);
+    expect(indexEntry('Setas al ajillo'), findsOneWidget);
+    expect(indexEntry('Boletus a la plancha'), findsNothing, reason: 'one level at a time');
+
+    await tester.tap(find.byTooltip('Desplegar'));
+    await tester.pumpAndSettle();
+    expect(indexEntry('Boletus a la plancha'), findsOneWidget);
+
+    // Collapsing "Setas" hides everything under it.
+    await tester.tap(find.byTooltip('Plegar').first);
+    await tester.pumpAndSettle();
+    for (final t in ['Boletus', 'Boletus a la plancha', 'Setas al ajillo']) {
+      expect(indexEntry(t), findsNothing);
+    }
+
+    // Re-expanding restores the expanded sub-chapter.
+    await tester.tap(find.byTooltip('Desplegar'));
+    await tester.pumpAndSettle();
+    expect(indexEntry('Boletus a la plancha'), findsOneWidget);
+  });
+
+  testWidgets('library-browsing: No index without chapters', (tester) async {
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1'),
+      chaptersByParent: const {},
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Índice'), findsNothing);
+
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1', chapterId: 'setas'),
+      chaptersByParent: setasTree,
+      recipesByChapter: setasRecipes,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Índice'), findsNothing);
+  });
+
   testWidgets('book with no chapters shows Spanish empty state', (tester) async {
     await tester.pumpWidget(await _wrap(
       const ChapterListScreen(bookId: 'book-1'),
@@ -212,7 +333,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byType(ItemCard), findsNWidgets(2));
-    expect(find.text('Entrantes'), findsOneWidget);
+    expect(find.descendant(of: find.byType(ItemCard), matching: find.text('Entrantes')),
+        findsOneWidget);
     expect(find.text('Para abrir boca'), findsOneWidget);
   });
 

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -23,18 +24,16 @@ class _Pdf {
   int get imageCount => RegExp(r'/Subtype\s*/Image').allMatches(raw).length;
 
   /// Names of all fonts referenced by the document (`/BaseFont`).
-  Set<String> get fontNames => RegExp(r'/BaseFont\s*/([A-Za-z0-9+_-]+)')
-      .allMatches(raw)
-      .map((m) => m.group(1)!)
-      .toSet();
+  Set<String> get fontNames =>
+      RegExp(r'/BaseFont\s*/([A-Za-z0-9+_-]+)').allMatches(raw).map((m) => m.group(1)!).toSet();
 
   /// Number of embedded TrueType font programs.
   int get embeddedFontCount => RegExp(r'/FontFile2').allMatches(raw).length;
 
   Map<String, String> get _objects => {
-        for (final m in RegExp(r'(\d+) 0 obj(.*?)endobj', dotAll: true).allMatches(raw))
-          m.group(1)!: m.group(2)!,
-      };
+    for (final m in RegExp(r'(\d+) 0 obj(.*?)endobj', dotAll: true).allMatches(raw))
+      m.group(1)!: m.group(2)!,
+  };
 
   /// All text drawn with TJ/Tj, words joined by single spaces.
   ///
@@ -46,12 +45,12 @@ class _Pdf {
     final objects = _objects;
     final cmapOf = <String, Map<int, int>>{}; // font resource name -> code -> rune
     for (final m in RegExp(r'/(F\d+)\s+(\d+) 0 R').allMatches(raw)) {
-      final toUnicode =
-          RegExp(r'/ToUnicode\s+(\d+) 0 R').firstMatch(objects[m.group(2)!] ?? '');
+      final toUnicode = RegExp(r'/ToUnicode\s+(\d+) 0 R').firstMatch(objects[m.group(2)!] ?? '');
       if (toUnicode == null) continue;
       cmapOf[m.group(1)!] = {
-        for (final pair in RegExp(r'<([0-9A-Fa-f]{4})> <([0-9A-Fa-f]{4,})>')
-            .allMatches(objects[toUnicode.group(1)!] ?? ''))
+        for (final pair in RegExp(
+          r'<([0-9A-Fa-f]{4})> <([0-9A-Fa-f]{4,})>',
+        ).allMatches(objects[toUnicode.group(1)!] ?? ''))
           int.parse(pair.group(1)!, radix: 16): int.parse(pair.group(2)!, radix: 16),
       };
     }
@@ -69,26 +68,110 @@ class _Pdf {
           cmap = cmapOf[m.group(1)!];
         } else if (m.group(2) != null) {
           final hex = m.group(2)!;
-          words.add(String.fromCharCodes([
-            for (var i = 0; i + 4 <= hex.length; i += 4)
-              cmap?[int.parse(hex.substring(i, i + 4), radix: 16)] ?? 0xFFFD,
-          ]));
+          words.add(
+            String.fromCharCodes([
+              for (var i = 0; i + 4 <= hex.length; i += 4)
+                cmap?[int.parse(hex.substring(i, i + 4), radix: 16)] ?? 0xFFFD,
+            ]),
+          );
         } else {
-          words.add(m.group(3)!.replaceAllMapped(RegExp(r'\\([0-7]{1,3}|.)'), (e) {
-            final s = e.group(1)!;
-            return RegExp(r'^[0-7]+$').hasMatch(s)
-                ? String.fromCharCode(int.parse(s, radix: 8))
-                : s;
-          }));
+          words.add(
+            m.group(3)!.replaceAllMapped(RegExp(r'\\([0-7]{1,3}|.)'), (e) {
+              final s = e.group(1)!;
+              return RegExp(r'^[0-7]+$').hasMatch(s)
+                  ? String.fromCharCode(int.parse(s, radix: 8))
+                  : s;
+            }),
+          );
         }
       }
     }
     return words.join(' ').replaceAll(RegExp(r' {2,}'), ' ');
   }
 
-  /// Text of all pages in page order (unlike [text], which follows object
-  /// order in the file); use it to check the order of content.
-  String get orderedText => pages.map((p) => p.text).join(' ');
+  /// Text of the content pages in page order (unlike [text], which follows
+  /// object order in the file); use it to check the order of content. The
+  /// book index (which repeats every title) and page numbers are left out.
+  String get orderedText => contentPages.map((p) => p.text).join(' ');
+
+  /// Pages other than the book index's (index pages are the ones holding
+  /// links).
+  List<_Page> get contentPages => pages.where((p) => p.links.isEmpty).toList();
+
+  /// Decodes a PDF literal string body: backslash escapes and octal codes.
+  static String _literal(String s) => s.replaceAllMapped(RegExp(r'\\([0-7]{1,3}|.)'), (e) {
+    final c = e.group(1)!;
+    return RegExp(r'^[0-7]+$').hasMatch(c) ? String.fromCharCode(int.parse(c, radix: 8)) : c;
+  });
+
+  /// Decodes a PDF string token: `(literal)` or `<hex>` (UTF-16BE when it
+  /// starts with the FEFF byte-order mark).
+  static String _pdfString(String token) {
+    if (token.startsWith('(')) return _literal(token.substring(1, token.length - 1));
+    final hex = token.substring(1, token.length - 1);
+    final bytes = [
+      for (var i = 0; i + 2 <= hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16),
+    ];
+    if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+      return String.fromCharCodes([
+        for (var i = 2; i + 1 < bytes.length; i += 2) bytes[i] << 8 | bytes[i + 1],
+      ]);
+    }
+    return String.fromCharCodes(bytes);
+  }
+
+  /// Page object id -> page index (0-based), in document order.
+  Map<String, int> get _pageIndexOfObject {
+    final kids = RegExp(r'/Kids\s*\[([^\]]*)\]').firstMatch(raw)!.group(1)!;
+    final ids = RegExp(r'(\d+) 0 R').allMatches(kids).map((m) => m.group(1)!).toList();
+    return {for (var i = 0; i < ids.length; i++) ids[i]: i};
+  }
+
+  /// Named destination -> page index.
+  Map<String, int> get namedDests {
+    final pageOf = _pageIndexOfObject;
+    return {
+      for (final m in RegExp(r'\(((?:\\.|[^\\)])*)\)\s*<<\s*/D\s*\[\s*(\d+) 0 R').allMatches(raw))
+        _literal(m.group(1)!): ?pageOf[m.group(2)!],
+    };
+  }
+
+  /// The document outline (sidebar bookmarks), depth-first.
+  List<_OutlineItem> get outline {
+    final objects = _objects;
+    final rootRef = RegExp(r'/Outlines\s+(\d+) 0 R').firstMatch(raw);
+    if (rootRef == null) return [];
+    final items = <_OutlineItem>[];
+    void walk(String? id, int depth) {
+      while (id != null) {
+        final body = objects[id]!;
+        final title = RegExp(
+          r'/Title\s*(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f]*>)',
+        ).firstMatch(body)!.group(1)!;
+        items.add(
+          _OutlineItem(
+            _pdfString(title),
+            depth,
+            _literal(RegExp(r'/Dest\s*\(((?:\\.|[^\\)])*)\)').firstMatch(body)?.group(1) ?? ''),
+            int.tryParse(RegExp(r'/Count\s+(-?\d+)').firstMatch(body)?.group(1) ?? '') ?? 0,
+          ),
+        );
+        walk(RegExp(r'/First\s+(\d+) 0 R').firstMatch(body)?.group(1), depth + 1);
+        id = RegExp(r'/Next\s+(\d+) 0 R').firstMatch(body)?.group(1);
+      }
+    }
+
+    walk(RegExp(r'/First\s+(\d+) 0 R').firstMatch(objects[rootRef.group(1)!]!)?.group(1), 0);
+    return items;
+  }
+
+  /// `/Count` of the outline root (positive: top level shown).
+  int get outlineRootCount {
+    final rootRef = RegExp(r'/Outlines\s+(\d+) 0 R').firstMatch(raw)!;
+    return int.parse(
+      RegExp(r'/Count\s+(-?\d+)').firstMatch(_objects[rootRef.group(1)!]!)!.group(1)!,
+    );
+  }
 
   /// Font resource name -> (code -> rune), from each font's ToUnicode CMap.
   Map<String, Map<int, int>> get _cmaps {
@@ -98,8 +181,9 @@ class _Pdf {
         if (RegExp(r'/ToUnicode\s+(\d+) 0 R').firstMatch(objects[m.group(2)!] ?? '')
             case final toUnicode?)
           m.group(1)!: {
-            for (final pair in RegExp(r'<([0-9A-Fa-f]{4})> <([0-9A-Fa-f]{4,})>')
-                .allMatches(objects[toUnicode.group(1)!] ?? ''))
+            for (final pair in RegExp(
+              r'<([0-9A-Fa-f]{4})> <([0-9A-Fa-f]{4,})>',
+            ).allMatches(objects[toUnicode.group(1)!] ?? ''))
               int.parse(pair.group(1)!, radix: 16): int.parse(pair.group(2)!, radix: 16),
           },
     };
@@ -126,11 +210,22 @@ class _Pdf {
     final cmaps = _cmaps;
     final baseFonts = _baseFonts;
     final kids = RegExp(r'/Kids\s*\[([^\]]*)\]').firstMatch(raw)!.group(1)!;
-    final token = RegExp(r'<([0-9A-Fa-f]*)>|\(((?:\\.|[^\\)])*)\)|\[|\]|/([A-Za-z0-9_.+-]+)'
-        r'|(-?\d*\.?\d+)|([A-Za-z]+\*?|[\x27"])');
+    final token = RegExp(
+      r'<([0-9A-Fa-f]*)>|\(((?:\\.|[^\\)])*)\)|\[|\]|/([A-Za-z0-9_.+-]+)'
+      r'|(-?\d*\.?\d+)|([A-Za-z]+\*?|[\x27"])',
+    );
     final result = <_Page>[];
     for (final kid in RegExp(r'(\d+) 0 R').allMatches(kids)) {
       final page = _Page();
+      final annots = RegExp(r'/Annots\s*\[([^\]]*)\]').firstMatch(objects[kid.group(1)!]!);
+      for (final ref in RegExp(r'(\d+) 0 R').allMatches(annots?.group(1) ?? '')) {
+        final annot = objects[ref.group(1)!]!;
+        final dest = RegExp(r'/D\s*\(((?:\\.|[^\\)])*)\)').firstMatch(annot);
+        final rect = RegExp(r'/Rect\s*\[([^\]]*)\]').firstMatch(annot);
+        if (!annot.contains('/Link') || dest == null || rect == null) continue;
+        final r = rect.group(1)!.trim().split(RegExp(r'\s+')).map(double.parse).toList();
+        page.links.add(_Link(_literal(dest.group(1)!), r[1], r[3]));
+      }
       // A page with nothing drawn on it has no content stream.
       final contents = RegExp(r'/Contents\s+(\d+) 0 R').firstMatch(objects[kid.group(1)!]!);
       final body = contents == null ? '' : objects[contents.group(1)!]!;
@@ -143,18 +238,22 @@ class _Pdf {
       var font = '';
       var fontSize = 0.0;
       final strings = <String>[];
+      var dashed = false;
+      var moveX = 0.0, moveY = 0.0;
       List<double> mul(List<double> m, List<double> n) => [
-            m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], //
-            m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3],
-            m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5],
-          ];
+        m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], //
+        m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3],
+        m[4] * n[0] + m[5] * n[2] + n[4], m[4] * n[1] + m[5] * n[3] + n[5],
+      ];
       for (final m in token.allMatches(body)) {
         if (m.group(1) != null) {
           final hex = m.group(1)!;
-          strings.add(String.fromCharCodes([
-            for (var i = 0; i + 4 <= hex.length; i += 4)
-              cmap?[int.parse(hex.substring(i, i + 4), radix: 16)] ?? 0xFFFD,
-          ]));
+          strings.add(
+            String.fromCharCodes([
+              for (var i = 0; i + 4 <= hex.length; i += 4)
+                cmap?[int.parse(hex.substring(i, i + 4), radix: 16)] ?? 0xFFFD,
+            ]),
+          );
         } else if (m.group(2) != null) {
           strings.add(m.group(2)!);
         } else if (m.group(3) != null) {
@@ -183,9 +282,27 @@ class _Pdf {
               font = baseFonts[fontName] ?? '';
               fontSize = nums.last;
             case 'TJ' || 'Tj':
-              page.runs.add(_Run(strings.join(), ctm[0] * tx + ctm[2] * ty + ctm[4],
+              page.runs.add(
+                _Run(
+                  strings.join(),
+                  ctm[0] * tx + ctm[2] * ty + ctm[4],
                   ctm[1] * tx + ctm[3] * ty + ctm[5],
-                  font: font, size: fontSize));
+                  font: font,
+                  size: fontSize,
+                ),
+              );
+            case 'd':
+              // `[on off] phase d` sets a dash pattern; `[] 0 d` clears it.
+              dashed = nums.length >= 3;
+            case 'm':
+              moveX = ctm[0] * nums[nums.length - 2] + ctm[2] * nums.last + ctm[4];
+              moveY = ctm[1] * nums[nums.length - 2] + ctm[3] * nums.last + ctm[5];
+            case 'l':
+              if (dashed) {
+                final x = ctm[0] * nums[nums.length - 2] + ctm[2] * nums.last + ctm[4];
+                final y = ctm[1] * nums[nums.length - 2] + ctm[3] * nums.last + ctm[5];
+                page.dots.add((x1: math.min(moveX, x), x2: math.max(moveX, x), y: (moveY + y) / 2));
+              }
             case 'Do':
               if (fontName != null && fontName.startsWith('I')) {
                 page.images.add(_Box(ctm[4], ctm[5], ctm[0], ctm[3]));
@@ -221,16 +338,51 @@ class _Box {
   String toString() => 'image@(${x.round()},${y.round()} ${width.round()}x${height.round()})';
 }
 
+class _Link {
+  _Link(this.dest, this.bottom, this.top);
+  final String dest;
+  final double bottom, top;
+}
+
+class _OutlineItem {
+  _OutlineItem(this.title, this.depth, this.dest, this.count);
+  final String title;
+  final int depth;
+  final String dest;
+
+  /// Negative: closed (collapsed) with that many descendants.
+  final int count;
+  @override
+  String toString() => '${'  ' * depth}$title -> $dest ($count)';
+}
+
 class _Page {
   final runs = <_Run>[];
   final images = <_Box>[];
+  final links = <_Link>[];
 
-  /// Text of all runs on the page, joined by spaces.
-  String get text => runs.map((r) => r.text).join(' ').replaceAll(RegExp(r' {2,}'), ' ');
+  /// Dotted (dashed) line segments drawn on the page.
+  final dots = <({double x1, double x2, double y})>[];
+
+  /// A page-number footer run: digits only, 9 pt, centred at the bottom
+  /// (body text is 12 pt and never matches all four).
+  static bool isFooter(_Run r) =>
+      r.y < 70 && r.size == 9 && r.x > 250 && r.x < 345 && RegExp(r'^\d+$').hasMatch(r.text.trim());
+
+  /// Runs of the page's content, without the page-number footer.
+  List<_Run> get bodyRuns => runs.where((r) => !isFooter(r)).toList();
+
+  /// Text of the page's content runs, joined by spaces (no page number).
+  String get text => bodyRuns.map((r) => r.text).join(' ').replaceAll(RegExp(r' {2,}'), ' ');
+
+  /// The page-number footer run, if any.
+  _Run? get footer => runs.where(isFooter).firstOrNull;
 
   /// First run whose text contains [s] (runs are single words).
-  _Run run(String s) => runs.firstWhere((r) => r.text.contains(s),
-      orElse: () => throw StateError('"$s" not on page: $runs'));
+  _Run run(String s) => runs.firstWhere(
+    (r) => r.text.contains(s),
+    orElse: () => throw StateError('"$s" not on page: $runs'),
+  );
 }
 
 void main() {
@@ -240,10 +392,14 @@ void main() {
 
   setUp(() async {
     fix = await openTestDatabase();
-    pdf = PdfService(fix.imageStore, fix.repo, SettingsStore(fix.db),
-        compress: false,
-        // The bundled asset files, read from disk (no asset bundle in unit tests).
-        fontLoader: (asset) async => ByteData.sublistView(await File(asset).readAsBytes()));
+    pdf = PdfService(
+      fix.imageStore,
+      fix.repo,
+      SettingsStore(fix.db),
+      compress: false,
+      // The bundled asset files, read from disk (no asset bundle in unit tests).
+      fontLoader: (asset) async => ByteData.sublistView(await File(asset).readAsBytes()),
+    );
     outDir = (await Directory.systemTemp.createTemp('recetarios_pdf_')).path;
   });
   tearDown(() async {
@@ -272,8 +428,9 @@ void main() {
     final withImages = await read(await pdf.buildRecipePdf(r.id, outputDir: outDir));
     expect(withImages.imageCount, greaterThan(0));
 
-    final noImages =
-        await read(await pdf.buildRecipePdf(r.id, includeImages: false, outputDir: outDir));
+    final noImages = await read(
+      await pdf.buildRecipePdf(r.id, includeImages: false, outputDir: outDir),
+    );
     expect(noImages.imageCount, 0);
     expect(noImages.text, contains('Batir los huevos.'));
   });
@@ -291,7 +448,8 @@ void main() {
     expect(full.text, contains('Receta de la abuela.'));
 
     final noIntro = await read(
-        await pdf.buildRecipePdf(r.id, includeIntroduction: false, outputDir: outDir));
+      await pdf.buildRecipePdf(r.id, includeIntroduction: false, outputDir: outDir),
+    );
     expect(noIntro.text, isNot(contains('Receta de la abuela.')));
     expect(noIntro.text, contains('Batir los huevos.'));
   });
@@ -304,16 +462,22 @@ void main() {
     }
 
     final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
-    // Cover + chapter title page + one page per (short) recipe.
-    expect(out.pageCount, 5);
+    // Cover + chapter title page + one page per (short) recipe, plus the
+    // book index; each recipe's page starts with its title.
+    expect(out.pageCount, 6);
+    final content = out.contentPages;
+    expect(content, hasLength(5));
+    expect(content.sublist(2).map((p) => p.bodyRuns.first.text.trim()), ['Uno', 'Dos', 'Tres']);
   });
 
   /// Runs [body] and returns its result plus every line it printed; the `pdf`
   /// package prints "Unable to find a font to draw ..." for missing glyphs.
   Future<(T, List<String>)> capturePrints<T>(Future<T> Function() body) async {
     final printed = <String>[];
-    final result = await runZoned(body,
-        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => printed.add(line)));
+    final result = await runZoned(
+      body,
+      zoneSpecification: ZoneSpecification(print: (_, _, _, line) => printed.add(line)),
+    );
     return (result, printed.where((l) => l.contains('Unable to find a font')).toList());
   }
 
@@ -328,8 +492,11 @@ void main() {
     ]) {
       final out = await read(path);
       expect(out.fontNames, isNotEmpty);
-      expect(out.fontNames.every((n) => n.contains('Lora')), isTrue,
-          reason: 'fonts used: ${out.fontNames}');
+      expect(
+        out.fontNames.every((n) => n.contains('Lora')),
+        isTrue,
+        reason: 'fonts used: ${out.fontNames}',
+      );
       expect(out.embeddedFontCount, greaterThanOrEqualTo(1));
     }
   });
@@ -340,8 +507,7 @@ void main() {
     const sentence = 'Dejar “al dente”, con su ‘toque’… y servir — caliente.';
     final r = await fix.repo.createRecipe(ch.id, {'title': 'Pasta', 'preparation': sentence});
 
-    final (path, warnings) =
-        await capturePrints(() => pdf.buildRecipePdf(r.id, outputDir: outDir));
+    final (path, warnings) = await capturePrints(() => pdf.buildRecipePdf(r.id, outputDir: outDir));
     expect(warnings, isEmpty);
     expect((await read(path)).text, contains(sentence));
   });
@@ -354,14 +520,16 @@ void main() {
       'ingredients': {
         'servings': null,
         'groups': [
-          {'title': null, 'items': ['2 tomates', '1 cebolla']},
+          {
+            'title': null,
+            'items': ['2 tomates', '1 cebolla'],
+          },
         ],
       },
       'preparation': 'Pasos:\n\n- Lavar las verduras\n* Cortar en dados',
     });
 
-    final (path, warnings) =
-        await capturePrints(() => pdf.buildRecipePdf(r.id, outputDir: outDir));
+    final (path, warnings) = await capturePrints(() => pdf.buildRecipePdf(r.id, outputDir: outDir));
     expect(warnings, isEmpty);
     final text = (await read(path)).text;
     for (final item in ['2 tomates', '1 cebolla', 'Lavar las verduras', 'Cortar en dados']) {
@@ -383,8 +551,7 @@ void main() {
     final single = 'Inicio. ${sentence * 120}Final.';
 
     for (final preparation in [paragraphs, single]) {
-      final r = await fix.repo
-          .createRecipe(ch.id, {'title': 'Lasaña', 'preparation': preparation});
+      final r = await fix.repo.createRecipe(ch.id, {'title': 'Lasaña', 'preparation': preparation});
       final out = await read(await pdf.buildRecipePdf(r.id, outputDir: outDir));
       expect(out.pageCount, greaterThanOrEqualTo(2));
       final text = out.orderedText;
@@ -397,11 +564,11 @@ void main() {
   });
 
   Map<String, dynamic> ingredients(List<String> items) => {
-        'servings': null,
-        'groups': [
-          {'title': null, 'items': items},
-        ],
-      };
+    'servings': null,
+    'groups': [
+      {'title': null, 'items': items},
+    ],
+  };
 
   test('pdf-export: Recipe photo beside the ingredients', () async {
     final hash = await pngHash();
@@ -436,7 +603,10 @@ void main() {
     });
     final out = await read(await pdf.buildRecipePdf(long.id, outputDir: outDir));
     expect(out.pages.first.images, hasLength(1));
-    expect(out.text, allOf(contains('Ingrediente 1 '), contains('Ingrediente 40'), contains('Cocer.')));
+    expect(
+      out.text,
+      allOf(contains('Ingrediente 1 '), contains('Ingrediente 40'), contains('Cocer.')),
+    );
   });
 
   /// Each of [parts] occurs in [text], in this order.
@@ -451,14 +621,25 @@ void main() {
 
   test('pdf-export: Chapter without recipes', () async {
     final book = await fix.repo.createBook(title: 'Libro');
-    final intro = await fix.repo.createChapter(book.id,
-        title: 'Capitulo Inicial', presentation: 'Texto de bienvenida.');
-    final sub =
-        await fix.repo.createChapter(book.id, title: 'Sub Primero', parentChapterId: intro.id);
+    final intro = await fix.repo.createChapter(
+      book.id,
+      title: 'Capitulo Inicial',
+      presentation: 'Texto de bienvenida.',
+    );
+    final sub = await fix.repo.createChapter(
+      book.id,
+      title: 'Sub Primero',
+      parentChapterId: intro.id,
+    );
     await fix.repo.createRecipe(sub.id, {'title': 'Plato Primero', 'preparation': 'Paso.'});
 
     final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
-    expectInOrder(out.orderedText, ['Capitulo Inicial', 'Texto de bienvenida.', 'Sub Primero', 'Plato Primero']);
+    expectInOrder(out.orderedText, [
+      'Capitulo Inicial',
+      'Texto de bienvenida.',
+      'Sub Primero',
+      'Plato Primero',
+    ]);
   });
 
   test('pdf-export: Sub-chapters in screen order', () async {
@@ -468,14 +649,19 @@ void main() {
     await fix.repo.createRecipe(root.id, {'title': 'Plato Raiz', 'preparation': 'Paso.'});
     final alfa = await fix.repo.createChapter(book.id, title: 'Sub Alfa', parentChapterId: root.id);
     await fix.repo.createRecipe(alfa.id, {'title': 'Plato Alfa', 'preparation': 'Paso.'});
-    final gamma =
-        await fix.repo.createChapter(book.id, title: 'Nido Gamma', parentChapterId: alfa.id);
+    final gamma = await fix.repo.createChapter(
+      book.id,
+      title: 'Nido Gamma',
+      parentChapterId: alfa.id,
+    );
     await fix.repo.createRecipe(gamma.id, {'title': 'Plato Gamma', 'preparation': 'Paso.'});
     final beta = await fix.repo.createChapter(book.id, title: 'Sub Beta', parentChapterId: root.id);
     await fix.repo.createRecipe(beta.id, {'title': 'Plato Beta', 'preparation': 'Paso.'});
     // Screen order of the sub-chapters and recipes, as the repository lists them.
-    expect((await fix.repo.listChapters(book.id, parentChapterId: root.id)).map((c) => c.title),
-        ['Sub Alfa', 'Sub Beta']);
+    expect((await fix.repo.listChapters(book.id, parentChapterId: root.id)).map((c) => c.title), [
+      'Sub Alfa',
+      'Sub Beta',
+    ]);
 
     final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
     expectInOrder(out.orderedText, [
@@ -489,27 +675,35 @@ void main() {
   test('pdf-export: Chapter page content', () async {
     final hash = await pngHash();
     final book = await fix.repo.createBook(title: 'Libro');
-    await fix.repo.createChapter(book.id,
-        title: 'Capitulo Setas',
-        coverImage: hash,
-        presentation: '## Historia\n\nTexto de la historia.\n\n- Punto uno\n- Punto dos',
-        note: 'Nota del capitulo');
+    await fix.repo.createChapter(
+      book.id,
+      title: 'Capitulo Setas',
+      coverImage: hash,
+      presentation: '## Historia\n\nTexto de la historia.\n\n- Punto uno\n- Punto dos',
+      note: 'Nota del capitulo',
+    );
 
     final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
-    final page = out.pages.firstWhere((p) => p.text.contains('Capitulo Setas'));
+    final page = out.contentPages.firstWhere((p) => p.text.contains('Capitulo Setas'));
     expect(page.images, hasLength(1), reason: 'chapter cover image');
     expect(page.text, isNot(contains('##')));
-    expectInOrder(page.text,
-        ['Capitulo Setas', 'Historia', 'Texto de la historia.', '• Punto uno', '• Punto dos']);
+    expectInOrder(page.text, [
+      'Capitulo Setas',
+      'Historia',
+      'Texto de la historia.',
+      '• Punto uno',
+      '• Punto dos',
+    ]);
     expect(out.text, contains('Nota del capitulo'));
   });
 
   test('pdf-export: Book cover and presentation', () async {
     final hash = await pngHash();
     final book = await fix.repo.createBook(
-        title: 'Libro de Setas',
-        coverImage: hash,
-        presentation: '## Bienvenida\n\nUn libro de recetas.');
+      title: 'Libro de Setas',
+      coverImage: hash,
+      presentation: '## Bienvenida\n\nUn libro de recetas.',
+    );
 
     final pages = (await read(await pdf.buildBookPdf(book.id, outputDir: outDir))).pages;
     expect(pages.first.text, contains('Libro de Setas'));
@@ -546,14 +740,21 @@ void main() {
         });
         final pages = (await read(await pdf.buildRecipePdf(r.id, outputDir: outDir))).pages;
         for (var i = 0; i < pages.length; i++) {
-          expect(pages[i].runs.isNotEmpty || pages[i].images.isNotEmpty, isTrue,
-              reason: 'Receta $p-$n: page ${i + 1} of ${pages.length} is blank');
+          expect(
+            pages[i].runs.isNotEmpty || pages[i].images.isNotEmpty,
+            isTrue,
+            reason: 'Receta $p-$n: page ${i + 1} of ${pages.length} is blank',
+          );
         }
       }
     }
+    // A page holding only its page number is blank too.
     final pages = (await read(await pdf.buildBookPdf(book.id, outputDir: outDir))).pages;
-    expect(pages.where((p) => p.runs.isEmpty && p.images.isEmpty), isEmpty,
-        reason: 'blank pages in the book');
+    expect(
+      pages.where((p) => p.bodyRuns.isEmpty && p.images.isEmpty),
+      isEmpty,
+      reason: 'blank pages in the book',
+    );
   });
 
   // --- Tables -------------------------------------------------------------
@@ -578,16 +779,27 @@ void main() {
   }
 
   test('pdf-export: Text table', () async {
-    final out = await printPreparation('Antes.\n\n'
-        '| Tiempo | Setas |\n'
-        '| --- | --- |\n'
-        '| Diez | Rebozuelos |\n'
-        '| Veinte | Boletus<br>Niscalos |\n\n'
-        'Despues.');
+    final out = await printPreparation(
+      'Antes.\n\n'
+      '| Tiempo | Setas |\n'
+      '| --- | --- |\n'
+      '| Diez | Rebozuelos |\n'
+      '| Veinte | Boletus<br>Niscalos |\n\n'
+      'Despues.',
+    );
     final page = out.pages.first;
     expectNoTableMarkdown(out.orderedText);
-    expectInOrder(page.text,
-        ['Antes.', 'Tiempo', 'Setas', 'Diez', 'Rebozuelos', 'Veinte', 'Boletus', 'Niscalos', 'Despues.']);
+    expectInOrder(page.text, [
+      'Antes.',
+      'Tiempo',
+      'Setas',
+      'Diez',
+      'Rebozuelos',
+      'Veinte',
+      'Boletus',
+      'Niscalos',
+      'Despues.',
+    ]);
     // Cells of a row share a line; columns line up.
     expect(page.run('Diez').y, closeTo(page.run('Rebozuelos').y, 0.5));
     expect(page.run('Diez').x, closeTo(page.run('Veinte').x, 0.5));
@@ -608,29 +820,38 @@ void main() {
     expectNoTableMarkdown(emptyHeader.orderedText);
     expectNoTableMarkdown(withHeader.orderedText);
     // Without the empty header row, the first body row sits a full row higher.
-    expect(gap(emptyHeader), lessThan(gap(withHeader) - 10),
-        reason: 'empty header ${gap(emptyHeader)}, with header ${gap(withHeader)}');
+    expect(
+      gap(emptyHeader),
+      lessThan(gap(withHeader) - 10),
+      reason: 'empty header ${gap(emptyHeader)}, with header ${gap(withHeader)}',
+    );
   });
 
   test('pdf-export: Photo grid', () async {
     final h = [for (var i = 0; i < 3; i++) await pngHashOf(i)];
     final book = await fix.repo.createBook(title: 'Libro');
-    await fix.repo.createChapter(book.id,
-        title: 'Paellas',
-        presentation: 'Pasos:\n\n'
-            '|  |  |  |\n'
-            '| --- | --- | --- |\n'
-            '| ![Cortar verduras](image://${h[0]}) | ![Freir carne](image://${h[1]}) '
-            '| ![Servir caliente](image://${h[2]}) |');
+    await fix.repo.createChapter(
+      book.id,
+      title: 'Paellas',
+      presentation:
+          'Pasos:\n\n'
+          '|  |  |  |\n'
+          '| --- | --- | --- |\n'
+          '| ![Cortar verduras](image://${h[0]}) | ![Freir carne](image://${h[1]}) '
+          '| ![Servir caliente](image://${h[2]}) |',
+    );
 
     final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
-    final page = out.pages.firstWhere((p) => p.text.contains('Paellas'));
+    final page = out.contentPages.firstWhere((p) => p.text.contains('Paellas'));
     expectNoTableMarkdown(out.orderedText);
     expect(page.images, hasLength(3), reason: '${page.images}');
     final imgs = page.images.toList()..sort((a, b) => a.x.compareTo(b.x));
     for (final i in [1, 2]) {
-      expect(imgs[i].y + imgs[i].height, closeTo(imgs[0].y + imgs[0].height, 0.5),
-          reason: 'same row (top-aligned): $imgs');
+      expect(
+        imgs[i].y + imgs[i].height,
+        closeTo(imgs[0].y + imgs[0].height, 0.5),
+        reason: 'same row (top-aligned): $imgs',
+      );
       expect(imgs[i].x, greaterThanOrEqualTo(imgs[i - 1].x + imgs[i - 1].width));
     }
     expectInOrder(page.text, ['Cortar', 'verduras', 'Freir', 'carne', 'Servir', 'caliente']);
@@ -645,13 +866,13 @@ void main() {
     final ch = await fix.repo.createChapter(book.id, title: 'Cap');
     final r = await fix.repo.createRecipe(ch.id, {
       'title': 'Croquetas',
-      'introduction': '|  |  |\n| --- | --- |\n'
+      'introduction':
+          '|  |  |\n| --- | --- |\n'
           '| ![Hacer bechamel](image://${h[0]}) | ![Rebozar bolas](image://${h[1]}) |',
       'preparation': 'Freir.',
     });
 
-    final out = await read(
-        await pdf.buildRecipePdf(r.id, includeImages: false, outputDir: outDir));
+    final out = await read(await pdf.buildRecipePdf(r.id, includeImages: false, outputDir: outDir));
     expect(out.imageCount, 0);
     expectNoTableMarkdown(out.orderedText);
     expectInOrder(out.orderedText, ['Hacer', 'bechamel', 'Rebozar', 'bolas', 'Freir.']);
@@ -678,17 +899,24 @@ void main() {
       'Ovoide', 'Ov.Acampanado', 'Embudado', 'Ondulado', 'Mamelonada',
     ];
     final out = await printPreparation(
-        '${'|  ' * 11}|\n${'| --- ' * 11}|\n| ${words.join(' | ')} |');
+      '${'|  ' * 11}|\n${'| --- ' * 11}|\n| ${words.join(' | ')} |',
+    );
     final page = out.pages.first;
     expectNoTableMarkdown(out.orderedText);
-    final regular = TtfParser(ByteData.sublistView(
-        File(PdfService.regularFontAsset).readAsBytesSync()));
+    final regular = TtfParser(
+      ByteData.sublistView(File(PdfService.regularFontAsset).readAsBytesSync()),
+    );
     double widthOf(_Run run) => run.text.runes.fold(0.0, (w, c) {
-          final glyph = regular.charToGlyphIndexMap[c];
-          return w + (regular.glyphInfoMap[glyph]?.advanceWidth ?? 0.5) * run.size;
-        });
-    final runs = [for (final w in words) page.runs.firstWhere((r) => r.text == w,
-        orElse: () => throw StateError('"$w" not whole on one line: ${page.runs}'))];
+      final glyph = regular.charToGlyphIndexMap[c];
+      return w + (regular.glyphInfoMap[glyph]?.advanceWidth ?? 0.5) * run.size;
+    });
+    final runs = [
+      for (final w in words)
+        page.runs.firstWhere(
+          (r) => r.text == w,
+          orElse: () => throw StateError('"$w" not whole on one line: ${page.runs}'),
+        ),
+    ];
     const right = 595.28 - 40; // A4 width minus the right margin
     for (var i = 0; i < runs.length; i++) {
       expect(runs[i].y, closeTo(runs[0].y, 0.5), reason: 'one row: ${runs[i]}');
@@ -703,8 +931,9 @@ void main() {
 
   test('pdf-export: Bold and italic in a paragraph', () async {
     final out = await printPreparation(
-        '**Pasos para preparar** la pasta, *al dente* y ***muy caliente***; '
-        'luego __servir__ con _gusto_.');
+      '**Pasos para preparar** la pasta, *al dente* y ***muy caliente***; '
+      'luego __servir__ con _gusto_.',
+    );
     final page = out.pages.first;
     expect(page.run('Pasos').font, endsWith('Lora-Bold'));
     expect(page.run('preparar').font, endsWith('Lora-Bold'));
@@ -715,14 +944,18 @@ void main() {
     expect(page.run('gusto').font, endsWith('Lora-Italic'));
     expect(out.orderedText, isNot(contains('*')));
     expect(out.orderedText, isNot(contains('_')));
-    expect(out.fontNames.where((f) => f.endsWith('Lora-Italic') || f.endsWith('Lora-BoldItalic')),
-        hasLength(2));
+    expect(
+      out.fontNames.where((f) => f.endsWith('Lora-Italic') || f.endsWith('Lora-BoldItalic')),
+      hasLength(2),
+    );
     expect(out.embeddedFontCount, greaterThanOrEqualTo(4));
   });
 
   test('pdf-export: Bold in list items and table cells', () async {
-    final out = await printPreparation('- Lavar **bien** las setas\n\n'
-        '| Paso | Nota |\n| --- | --- |\n| Uno | Muy **importante** |');
+    final out = await printPreparation(
+      '- Lavar **bien** las setas\n\n'
+      '| Paso | Nota |\n| --- | --- |\n| Uno | Muy **importante** |',
+    );
     final page = out.pages.first;
     expect(page.run('bien').font, endsWith('Lora-Bold'));
     expect(page.run('Lavar').font, endsWith('Lora-Regular'));
@@ -735,16 +968,19 @@ void main() {
   test('pdf-export: Content using every editor format', () async {
     final hash = await pngHash();
     final book = await fix.repo.createBook(title: 'Libro');
-    await fix.repo.createChapter(book.id,
-        title: 'Capitulo Completo',
-        presentation: '## Seccion\n\n### Subseccion\n\n'
-            'Texto con **negrita** y _cursiva_.\n\n'
-            '- Punto uno\n- Punto dos\n\n'
-            '| A | B |\n| --- | --- |\n| Celda uno | Celda dos |\n\n'
-            '![Foto final](image://$hash)');
+    await fix.repo.createChapter(
+      book.id,
+      title: 'Capitulo Completo',
+      presentation:
+          '## Seccion\n\n### Subseccion\n\n'
+          'Texto con **negrita** y _cursiva_.\n\n'
+          '- Punto uno\n- Punto dos\n\n'
+          '| A | B |\n| --- | --- |\n| Celda uno | Celda dos |\n\n'
+          '![Foto final](image://$hash)',
+    );
 
     final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
-    final page = out.pages.firstWhere((p) => p.text.contains('Capitulo Completo'));
+    final page = out.contentPages.firstWhere((p) => p.text.contains('Capitulo Completo'));
     for (final marker in ['##', '**', '|', '---', '![', 'image://']) {
       expect(out.orderedText, isNot(contains(marker)), reason: marker);
     }
@@ -755,5 +991,273 @@ void main() {
     expect(page.run('negrita').font, endsWith('Lora-Bold'));
     expect(page.run('cursiva').font, endsWith('Lora-Italic'));
     expect(page.images, hasLength(1));
+  });
+
+  // --- Book index, outline and page numbers --------------------------------
+
+  /// Setas (title-only page) > Boletus > Boletus a la plancha (two pages
+  /// long); Setas > Setas al ajillo; Postres > Flan.
+  Future<String> indexedBook() async {
+    final book = await fix.repo.createBook(title: 'Libro', presentation: 'Presentacion del libro.');
+    final setas = await fix.repo.createChapter(book.id, title: 'Setas');
+    final boletus = await fix.repo.createChapter(
+      book.id,
+      title: 'Boletus',
+      parentChapterId: setas.id,
+    );
+    await fix.repo.createRecipe(boletus.id, {
+      'title': 'Boletus a la plancha',
+      'preparation': [for (var i = 1; i <= 80; i++) 'Paso $i del boletus.'].join('\n\n'),
+    });
+    await fix.repo.createRecipe(setas.id, {'title': 'Setas al ajillo', 'preparation': 'Freir.'});
+    final postres = await fix.repo.createChapter(book.id, title: 'Postres');
+    await fix.repo.createRecipe(postres.id, {'title': 'Flan', 'preparation': 'Cuajar.'});
+    return book.id;
+  }
+
+  /// The index's entries in order: title (a wrapped title's lines joined),
+  /// page number, x of the title, and the page holding the entry with the
+  /// runs of its last line.
+  List<({String title, int page, double x, _Page on, List<_Run> lastLine})> indexLines(
+    _Pdf out,
+  ) {
+    final lines = <({String title, int page, double x, _Page on, List<_Run> lastLine})>[];
+    for (final page in out.pages.where((p) => p.links.isNotEmpty)) {
+      final byLine = <int, List<_Run>>{};
+      for (final r in page.bodyRuns) {
+        if (r.text.trim() == 'Índice') continue;
+        byLine.putIfAbsent(r.y.round(), () => []).add(r);
+      }
+      final pending = <String>[];
+      double? firstX;
+      for (final y in byLine.keys.toList()..sort((a, b) => b.compareTo(a))) {
+        final runs = byLine[y]!..sort((a, b) => a.x.compareTo(b.x));
+        firstX ??= runs.first.x;
+        if (!RegExp(r'^\d+$').hasMatch(runs.last.text.trim())) {
+          pending.addAll(runs.map((r) => r.text.trim())); // a wrapped title's first lines
+          continue;
+        }
+        lines.add((
+          title: [...pending, ...runs.sublist(0, runs.length - 1).map((r) => r.text.trim())]
+              .join(' '),
+          page: int.parse(runs.last.text.trim()),
+          x: firstX,
+          on: page,
+          lastLine: runs,
+        ));
+        pending.clear();
+        firstX = null;
+      }
+    }
+    return lines;
+  }
+
+  /// Whether the page's content starts with [title].
+  bool startsWith(_Page page, String title) => page.text.trim().startsWith(title);
+
+  test('pdf-export: Index with page numbers', () async {
+    final out = await read(await pdf.buildBookPdf(await indexedBook(), outputDir: outDir));
+    final pages = out.pages;
+
+    expect(pages[1].text, contains('Presentacion del libro.'));
+    expect(startsWith(pages[2], 'Índice'), isTrue, reason: 'index starts on a new page');
+
+    final lines = indexLines(out);
+    expect(lines.map((l) => l.title), [
+      'Setas',
+      'Boletus',
+      'Boletus a la plancha',
+      'Setas al ajillo',
+      'Postres',
+      'Flan',
+    ]);
+    for (final l in lines) {
+      expect(
+        startsWith(pages[l.page - 1], l.title),
+        isTrue,
+        reason: '"${l.title}" listed on page ${l.page}: ${pages[l.page - 1].text}',
+      );
+    }
+    final byTitle = {for (final l in lines) l.title: l};
+    expect(
+      byTitle['Setas al ajillo']!.page - byTitle['Boletus a la plancha']!.page,
+      greaterThan(1),
+      reason: 'the long recipe takes more than one page',
+    );
+
+    // Page numbers sit at the right margin (content ends at x = 555),
+    // whatever the title's length or indentation.
+    final numberXs = [
+      for (final page in out.pages.where((p) => p.links.isNotEmpty))
+        for (final r in page.bodyRuns)
+          if (RegExp(r'^\d+$').hasMatch(r.text.trim())) r.x,
+    ];
+    expect(numberXs, hasLength(lines.length));
+    for (final nx in numberXs) {
+      expect(nx, inInclusiveRange(530, 555), reason: 'page number at x=$nx');
+    }
+
+    double x(String t) => byTitle[t]!.x;
+    expect(x('Boletus'), greaterThan(x('Setas')));
+    expect(x('Boletus a la plancha'), greaterThan(x('Boletus')));
+    expect(x('Setas al ajillo'), closeTo(x('Boletus'), 0.5));
+    expect(x('Postres'), closeTo(x('Setas'), 0.5));
+    expect(x('Flan'), closeTo(x('Boletus'), 0.5));
+  });
+
+  test('pdf-export: Index with page numbers (dot leaders, wrapped titles)', () async {
+    const long = 'Un titulo de receta muy largo que no cabe en una sola linea del indice '
+        'y tiene que partirse en dos';
+    final book = await fix.repo.createBook(title: 'Libro');
+    final ch = await fix.repo.createChapter(book.id, title: 'Conservas');
+    for (final t in ['Escabeche', long, 'Boletus al aceite de oliva']) {
+      await fix.repo.createRecipe(ch.id, {'title': t, 'preparation': 'Paso.'});
+    }
+    final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
+
+    final lines = indexLines(out);
+    expect(lines.map((l) => l.title), ['Conservas', 'Escabeche', long, 'Boletus al aceite de oliva']);
+    final wrapped = lines[2];
+    expect(wrapped.lastLine.length - 1, lessThan(long.split(' ').length),
+        reason: 'the long title wraps onto more than one line');
+
+    // Every entry, wrapped or not, has a dot leader on its last line, from
+    // after its last word to before its page number.
+    for (final l in lines) {
+      final number = l.lastLine.last;
+      final lastWord = l.lastLine[l.lastLine.length - 2];
+      final leaders = l.on.dots.where((d) => (d.y - number.y).abs() < 6);
+      expect(leaders, hasLength(1), reason: 'one leader for "${l.title}"');
+      final leader = leaders.single;
+      expect(leader.x1, greaterThan(lastWord.x), reason: '"${l.title}" leader starts after its text');
+      expect(leader.x2, lessThan(number.x), reason: '"${l.title}" leader ends before its number');
+      expect(leader.x2 - leader.x1, greaterThanOrEqualTo(20), reason: '"${l.title}" leader visible');
+      expect(number.x, inInclusiveRange(530, 555), reason: '"${l.title}" number at the margin');
+      // Page numbers share one weight, whether the entry is a chapter
+      // (bold title) or a recipe.
+      expect(number.font, endsWith('Lora-Regular'), reason: '"${l.title}" page number weight');
+    }
+    expect(lines.first.lastLine.first.font, endsWith('Lora-Bold'), reason: 'chapter titles in bold');
+    expect(lines[1].lastLine.first.font, endsWith('Lora-Regular'), reason: 'recipe titles regular');
+  });
+
+  test('pdf-export: Long index', () async {
+    final book = await fix.repo.createBook(title: 'Libro');
+    final ch = await fix.repo.createChapter(book.id, title: 'Recetario');
+    for (var i = 1; i <= 120; i++) {
+      await fix.repo.createRecipe(ch.id, {
+        'title': 'Receta ${i.toString().padLeft(3, '0')}',
+        'preparation': 'Paso.',
+      });
+    }
+    final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
+
+    expect(
+      out.pages.where((p) => p.links.isNotEmpty).length,
+      greaterThan(1),
+      reason: 'the index spans several pages',
+    );
+    final lines = indexLines(out);
+    expect(lines, hasLength(121));
+    for (final l in lines) {
+      expect(
+        startsWith(out.pages[l.page - 1], l.title),
+        isTrue,
+        reason: '"${l.title}" listed on page ${l.page}',
+      );
+    }
+  });
+
+  test('pdf-export: Clickable entries', () async {
+    final out = await read(await pdf.buildBookPdf(await indexedBook(), outputDir: outDir));
+    final dests = out.namedDests;
+    var checked = 0;
+    for (final page in out.pages.where((p) => p.links.isNotEmpty)) {
+      for (final link in page.links) {
+        final title = page.bodyRuns
+            .where(
+              (r) =>
+                  r.y >= link.bottom - 1 &&
+                  r.y <= link.top + 1 &&
+                  !RegExp(r'^\d+$').hasMatch(r.text.trim()),
+            )
+            .map((r) => r.text.trim())
+            .join(' ');
+        final target = dests[link.dest];
+        expect(target, isNotNull, reason: 'link to ${link.dest}');
+        expect(
+          startsWith(out.pages[target!], title),
+          isTrue,
+          reason: '"$title" links to page ${target + 1}: ${out.pages[target].text}',
+        );
+        checked++;
+      }
+    }
+    expect(checked, 6);
+  });
+
+  test('pdf-export: Book without chapters', () async {
+    final book = await fix.repo.createBook(title: 'Libro', presentation: 'Solo presentacion.');
+    final out = await read(await pdf.buildBookPdf(book.id, outputDir: outDir));
+    expect(out.pageCount, 2);
+    expect(out.orderedText, isNot(contains('Índice')));
+    expect(out.pages.expand((p) => p.links), isEmpty);
+  });
+
+  test('pdf-export: Numbered pages', () async {
+    final out = await read(await pdf.buildBookPdf(await indexedBook(), outputDir: outDir));
+    final pages = out.pages;
+    expect(pages[0].footer, isNull, reason: 'the cover has no page number');
+    for (var i = 1; i < pages.length; i++) {
+      expect(pages[i].footer?.text.trim(), '${i + 1}', reason: 'page ${i + 1}');
+    }
+
+    // Recipe PDFs keep unnumbered pages.
+    final book = await fix.repo.createBook(title: 'Otro');
+    final ch = await fix.repo.createChapter(book.id, title: 'Cap');
+    final r = await fix.repo.createRecipe(ch.id, {
+      'title': 'Larga',
+      'preparation': [for (var i = 1; i <= 80; i++) 'Paso $i.'].join('\n\n'),
+    });
+    final recipe = await read(await pdf.buildRecipePdf(r.id, outputDir: outDir));
+    expect(recipe.pages.length, greaterThan(1));
+    expect(recipe.pages.where((p) => p.footer != null), isEmpty);
+  });
+
+  test('pdf-export: Outline tree', () async {
+    final out = await read(await pdf.buildBookPdf(await indexedBook(), outputDir: outDir));
+    final outline = out.outline;
+    expect(outline.map((o) => '${o.depth}:${o.title}'), [
+      '0:Índice',
+      '0:Setas',
+      '1:Boletus',
+      '2:Boletus a la plancha',
+      '1:Setas al ajillo',
+      '0:Postres',
+      '1:Flan',
+    ]);
+    final dests = out.namedDests;
+    for (final item in outline) {
+      final page = dests[item.dest];
+      expect(page, isNotNull, reason: item.toString());
+      expect(
+        startsWith(out.pages[page!], item.title),
+        isTrue,
+        reason: '$item -> page ${page + 1}: ${out.pages[page].text}',
+      );
+    }
+  });
+
+  test('pdf-export: Outline collapsed', () async {
+    final out = await read(await pdf.buildBookPdf(await indexedBook(), outputDir: outDir));
+    final outline = out.outline;
+    expect(out.outlineRootCount, greaterThan(0), reason: 'top level shown');
+    for (var i = 0; i < outline.length; i++) {
+      final hasChildren = i + 1 < outline.length && outline[i + 1].depth > outline[i].depth;
+      if (hasChildren) {
+        expect(outline[i].count, lessThan(0), reason: '${outline[i]} is closed');
+      }
+    }
+    expect(outline.where((o) => o.count < 0).map((o) => o.title), ['Setas', 'Boletus', 'Postres']);
   });
 }

@@ -25,6 +25,11 @@ process. Since v1.3.0 all domain logic runs in a Dart local data layer
   there), so they show bullets and typographic characters beyond Latin-1.
   PDFs render the formatting the content editor offers (headings, bold,
   italic, lists, tables, images).
+- **Book index**, generated from the book's tree of chapters, sub-chapters
+  and recipes (`frontend/lib/data/book_index.dart`, never stored or edited).
+  The book page shows it as a collapsible, linked list. Book PDFs print it
+  after the presentation with page numbers and clickable entries, carry the
+  same tree as a sidebar outline, and number every page but the cover.
 
 Data directory: `%LOCALAPPDATA%\recetarios-mama` on Windows,
 `$XDG_DATA_HOME/recetarios-mama` (or `~/.local/share/...`) on Linux, the app
