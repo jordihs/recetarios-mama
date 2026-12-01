@@ -7,6 +7,7 @@ import 'package:recetarios/data/chapters_repository.dart';
 import 'package:recetarios/data/local/image_store.dart';
 import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
+import 'package:recetarios/features/books/export_book_pdf.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 import 'package:recetarios/widgets/favorite_toggle.dart';
 import 'package:recetarios/widgets/item_card.dart';
@@ -64,6 +65,7 @@ class ChapterListScreen extends ConsumerWidget {
         title: Text(parentTitle),
         actions: [
           if (chapterId != null) FavoriteToggle(id: chapterId!, kind: FavoriteKind.chapter),
+          if (chapterId == null) _ExportBookButton(bookId: bookId),
           IconButton(
             tooltip: editTooltip,
             icon: const Icon(Icons.edit),
@@ -151,6 +153,44 @@ class ChapterListScreen extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Exports the book to PDF from its page. Disabled, showing a spinner, while
+/// an export runs, so a second tap can't start a second export.
+class _ExportBookButton extends ConsumerStatefulWidget {
+  const _ExportBookButton({required this.bookId});
+
+  final String bookId;
+
+  @override
+  ConsumerState<_ExportBookButton> createState() => _ExportBookButtonState();
+}
+
+class _ExportBookButtonState extends ConsumerState<_ExportBookButton> {
+  bool _busy = false;
+
+  Future<void> _export() async {
+    setState(() => _busy = true);
+    try {
+      await exportBookPdfFlow(context, ref, widget.bookId);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: AppLocalizations.of(context)!.exportBookPdf,
+      icon: _busy
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.print),
+      onPressed: _busy ? null : _export,
     );
   }
 }

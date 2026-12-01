@@ -57,8 +57,9 @@ void main() {
     expect(find.text('Libro nuevo'), findsNothing);
   });
 
-  testWidgets('app-platform: Change PDF folder / pdf-export: Cancel, Successful export',
-      (tester) async {
+  testWidgets(
+      'app-platform: Change PDF folder / '
+      'pdf-export: Cancel, Successful export, Export from the book page', (tester) async {
     final h = await AppHarness.start(tester);
     await seed(h);
     final pdfDir = await h.outputDir();
@@ -100,6 +101,18 @@ void main() {
     final bookPdf = p.join(pdfDir, 'Libro.pdf');
     expect(File(bookPdf).existsSync(), isTrue);
     expect(h.platform.openedPaths.last, bookPdf);
+
+    // Book export from the book's own page: written again and opened again.
+    File(bookPdf).deleteSync();
+    await h.tapText('Libro');
+    await h.tapTooltip('Exportar libro a PDF');
+    final end = DateTime.now().add(const Duration(seconds: 20));
+    while (h.platform.openedPaths.length < 3 && DateTime.now().isBefore(end)) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(h.platform.openedPaths, hasLength(3));
+    expect(h.platform.openedPaths.last, bookPdf);
+    expect(File(bookPdf).existsSync(), isTrue);
   });
 
   testWidgets('recipe-search: Open a result', (tester) async {
