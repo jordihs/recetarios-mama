@@ -35,7 +35,6 @@ final archiveServiceProvider = Provider<ArchiveService>(
 
 final pdfServiceProvider = Provider<PdfService>(
   (ref) => PdfService(
-    ref.watch(appDatabaseProvider),
     ref.watch(imageStoreProvider),
     ref.watch(repositoryProvider),
     ref.watch(settingsStoreProvider),
