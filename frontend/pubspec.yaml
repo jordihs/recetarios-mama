@@ -55,6 +55,8 @@ flutter:
     # PDF typeface (SIL OFL 1.1; the licence ships with the fonts).
     - assets/fonts/Lora-Regular.ttf
     - assets/fonts/Lora-Bold.ttf
+    - assets/fonts/Lora-Italic.ttf
+    - assets/fonts/Lora-BoldItalic.ttf
     - assets/fonts/OFL.txt
 
 patrol:

@@ -1,6 +1,7 @@
 # PDF fonts
 
-`Lora-Regular.ttf` and `Lora-Bold.ttf` are the official static builds of
+`Lora-Regular.ttf`, `Lora-Bold.ttf`, `Lora-Italic.ttf` and
+`Lora-BoldItalic.ttf` are the official static builds of
 [Lora](https://github.com/cyrealtype/Lora-Cyrillic) v3.021, unmodified,
 downloaded from `fonts/ttf/` in that repository. They are embedded in every
 PDF the app generates (`lib/data/local/pdf_service.dart`).

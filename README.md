@@ -20,9 +20,11 @@ process. Since v1.3.0 all domain logic runs in a Dart local data layer
   the repository plus an `AFTER DELETE` trigger).
 - **Library archives** (`.recetarios` ZIP: `library.json` + images) for
   backup/restore, and PDF generation (`pdf` package). PDFs embed the bundled
-  Lora typeface (`frontend/assets/fonts/`, official files under the SIL OFL;
-  see the README there), so they show bullets and typographic characters
-  beyond Latin-1.
+  Lora typeface in regular, bold, italic and bold italic
+  (`frontend/assets/fonts/`, official files under the SIL OFL; see the README
+  there), so they show bullets and typographic characters beyond Latin-1.
+  PDFs render the formatting the content editor offers (headings, bold,
+  italic, lists, tables, images).
 
 Data directory: `%LOCALAPPDATA%\recetarios-mama` on Windows,
 `$XDG_DATA_HOME/recetarios-mama` (or `~/.local/share/...`) on Linux, the app

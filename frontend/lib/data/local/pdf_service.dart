@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -10,6 +12,7 @@ import 'package:recetarios/data/local/image_store.dart';
 import 'package:recetarios/data/local/local_repository.dart';
 import 'package:recetarios/data/local/settings_store.dart';
 import 'package:recetarios/data/models.dart';
+import 'package:recetarios/data/table_data.dart';
 
 /// Loads a bundled asset's bytes; [PdfService] uses it for its fonts.
 typedef FontLoader = Future<ByteData> Function(String assetPath);
@@ -28,6 +31,8 @@ class PdfService {
   /// Embedded PDF typeface (see assets/fonts/README.md).
   static const regularFontAsset = 'assets/fonts/Lora-Regular.ttf';
   static const boldFontAsset = 'assets/fonts/Lora-Bold.ttf';
+  static const italicFontAsset = 'assets/fonts/Lora-Italic.ttf';
+  static const boldItalicFontAsset = 'assets/fonts/Lora-BoldItalic.ttf';
 
   final ImageStore _imageStore;
   final LocalRepository _repo;
@@ -36,15 +41,42 @@ class PdfService {
   final FontLoader _fontLoader;
   Future<pw.ThemeData>? _theme;
 
-  /// Lora Regular/Bold as the document theme, loaded once per service.
+  /// Glyph metrics of Lora Bold (the widest face), to size table columns.
+  TtfParser? _boldMetrics;
+
+  /// Lora Regular/Bold/Italic/Bold Italic as the document theme, loaded once
+  /// per service.
   Future<pw.ThemeData> _loadTheme() => _theme ??= () async {
         final regular = await _fontLoader(regularFontAsset);
         final bold = await _fontLoader(boldFontAsset);
-        return pw.ThemeData.withFont(base: pw.Font.ttf(regular), bold: pw.Font.ttf(bold));
+        final italic = await _fontLoader(italicFontAsset);
+        final boldItalic = await _fontLoader(boldItalicFontAsset);
+        _boldMetrics = TtfParser(bold);
+        return pw.ThemeData.withFont(
+          base: pw.Font.ttf(regular),
+          bold: pw.Font.ttf(bold),
+          italic: pw.Font.ttf(italic),
+          boldItalic: pw.Font.ttf(boldItalic),
+        );
       }();
 
   Future<pw.Document> _newDocument() async =>
       pw.Document(compress: compress, theme: await _loadTheme());
+
+  /// A flowing section (recipe, chapter, book opening). Trailing spacers are
+  /// dropped: when the content ends within a spacer's height of the bottom
+  /// margin, MultiPage would start a page holding only that spacer.
+  pw.MultiPage _section(List<pw.Widget> widgets) {
+    final content = [...widgets];
+    while (content.isNotEmpty && content.last is pw.SizedBox) {
+      content.removeLast();
+    }
+    return pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(40),
+      build: (context) => content,
+    );
+  }
 
   Future<String> buildRecipePdf(
     String recipeId, {
@@ -58,15 +90,11 @@ class PdfService {
     final path = p.join(dir, _sanitize('${recipe.title}.pdf'));
 
     final pdf = await _newDocument();
-    pdf.addPage(pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.all(40),
-      build: (context) => _buildRecipePage(
-        recipe,
-        includeIntroduction: includeIntroduction,
-        includeImages: includeImages,
-      ),
-    ));
+    pdf.addPage(_section(_buildRecipePage(
+      recipe,
+      includeIntroduction: includeIntroduction,
+      includeImages: includeImages,
+    )));
 
     await File(path).writeAsBytes(await pdf.save());
     return path;
@@ -104,13 +132,7 @@ class PdfService {
       ..._markdownToPdf(book.presentation),
       ..._noteSection(book.note),
     ];
-    if (opening.isNotEmpty) {
-      pdf.addPage(pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(40),
-        build: (context) => opening,
-      ));
-    }
+    if (opening.isNotEmpty) pdf.addPage(_section(opening));
 
     // Chapters in screen order: each chapter, then its sub-chapters, then its recipes.
     Future<void> addChapter(ItemSummary summary, int depth) async {
@@ -121,11 +143,7 @@ class PdfService {
       }
       for (final item in await _repo.listRecipes(chapter.id)) {
         final recipe = await _repo.getRecipe(item.id);
-        pdf.addPage(pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(40),
-          build: (context) => _buildRecipePage(recipe),
-        ));
+        pdf.addPage(_section(_buildRecipePage(recipe)));
       }
     }
 
@@ -157,16 +175,12 @@ class PdfService {
       ));
       return;
     }
-    pdf.addPage(pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.all(40),
-      build: (context) => [
-        pw.Center(child: title),
-        pw.SizedBox(height: 16),
-        if (cover != null) ...[pw.Center(child: cover), pw.SizedBox(height: 16)],
-        ...body,
-      ],
-    ));
+    pdf.addPage(_section([
+      pw.Center(child: title),
+      pw.SizedBox(height: 16),
+      if (cover != null) ...[pw.Center(child: cover), pw.SizedBox(height: 16)],
+      ...body,
+    ]));
   }
 
   /// "Notas" heading and the note text; empty when there is no note.
@@ -196,7 +210,7 @@ class PdfService {
       for (final group in ing.groups) ...[
         if (group.title != null && group.title!.isNotEmpty)
           pw.Text(group.title!, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-        for (final item in group.items) _bullet(item),
+        for (final item in group.items) _bullet(pw.Text(item)),
       ],
       pw.SizedBox(height: 12),
     ];
@@ -293,53 +307,200 @@ class PdfService {
 
   /// A list item: "•" in a fixed-width column, so wrapped lines align with
   /// the item text (hanging indent).
-  pw.Widget _bullet(String text) => pw.Row(
+  pw.Widget _bullet(pw.Widget item) => pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.SizedBox(width: 12, child: pw.Text('•')),
-          pw.Expanded(child: pw.Text(text)),
+          pw.Expanded(child: item),
         ],
       );
+
+  /// Markdown inline text with bold, italic and bold italic, parsed by the
+  /// same `markdown` package the screens use. Other inline elements (links,
+  /// code) contribute their text. `span` lets a paragraph taller than a page
+  /// continue on the next one.
+  pw.Widget _inline(String text, {pw.TextStyle? style}) {
+    final spans = <pw.InlineSpan>[];
+    void walk(List<md.Node> nodes, bool bold, bool italic) {
+      for (final node in nodes) {
+        if (node is md.Element) {
+          if (node.tag == 'br') {
+            spans.add(const pw.TextSpan(text: '\n'));
+            continue;
+          }
+          walk(node.children ?? const [], bold || node.tag == 'strong', italic || node.tag == 'em');
+        } else if (node.textContent.isNotEmpty) {
+          spans.add(pw.TextSpan(
+            text: node.textContent,
+            style: pw.TextStyle(
+              fontWeight: bold ? pw.FontWeight.bold : null,
+              fontStyle: italic ? pw.FontStyle.italic : null,
+            ),
+          ));
+        }
+      }
+    }
+
+    walk(md.Document(encodeHtml: false).parseInline(text), false, false);
+    return pw.RichText(
+      text: pw.TextSpan(style: style, children: spans),
+      overflow: pw.TextOverflow.span,
+    );
+  }
+
+  static final _imageToken = RegExp(r'!\[([^\]]*)\]\(image://([0-9a-fA-F]{64})\)');
+  static final _delimiterRow = RegExp(r'^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$');
+  static bool _isTableLine(String line) => line.trimLeft().startsWith('|');
+
+  /// Width of the page's text area: A4 minus the 40 pt margins on both sides.
+  static final _contentWidth = PdfPageFormat.a4.width - 2 * 40;
+  static const _bodySize = 12.0; // the theme's default text size
+  static const _minTableSize = 7.0;
+  static const _cellPadding = 4.0;
+  static const _cellImageMaxHeight = 200.0;
+
+  /// Width of [word] in em of Lora Bold (the widest face).
+  double _emWidth(String word) {
+    final metrics = _boldMetrics;
+    var em = 0.0;
+    for (final c in word.runes) {
+      final glyph = metrics?.charToGlyphIndexMap[c];
+      em += metrics?.glyphInfoMap[glyph]?.advanceWidth ?? 0.6;
+    }
+    return em;
+  }
+
+  /// A GFM table as a bordered grid. An all-empty header row is dropped.
+  /// Type size: the largest (up to the body size) at which every column
+  /// fits its longest word; columns get page width in proportion to the
+  /// width they need. The header row repeats when the table breaks pages.
+  pw.Widget _table(TableData data, {required bool includeImages}) {
+    final hasHeader = data.cells.first.any((c) => c.trim().isNotEmpty);
+    final rows = hasHeader ? data.cells : data.cells.sublist(1);
+    final cols = data.colCount;
+    if (rows.isEmpty || cols == 0) return pw.SizedBox();
+
+    final longestEm = List.filled(cols, 3.0); // room for an image-only column
+    for (final row in rows) {
+      for (var c = 0; c < cols; c++) {
+        final words = row[c]
+            .replaceAllMapped(_imageToken, (m) => ' ${m[1]} ')
+            .replaceAll(RegExp(r'[*_]'), '')
+            .split(RegExp(r'\s+'));
+        for (final w in words) {
+          longestEm[c] = math.max(longestEm[c], _emWidth(w));
+        }
+      }
+    }
+    final padding = cols * 2 * _cellPadding + 1; // + border slack
+    final totalEm = longestEm.fold(0.0, (a, b) => a + b);
+    final fitting = (_contentWidth - padding) / totalEm;
+    final size = ((fitting * 2).floor() / 2).clamp(_minTableSize, _bodySize);
+    final needed = [for (final em in longestEm) em * size + 2 * _cellPadding];
+    final totalNeeded = needed.fold(0.0, (a, b) => a + b);
+    final widths = [for (final n in needed) n / totalNeeded * _contentWidth];
+
+    pw.TableRow tableRow(List<String> cells, {bool header = false}) => pw.TableRow(
+          repeat: header,
+          decoration: header ? const pw.BoxDecoration(color: PdfColors.grey200) : null,
+          children: [
+            for (var c = 0; c < cols; c++)
+              _tableCell(cells[c], widths[c], size, header: header, includeImages: includeImages),
+          ],
+        );
+
+    return pw.Table(
+      border: pw.TableBorder.all(color: PdfColors.grey600, width: 0.5),
+      columnWidths: {for (var c = 0; c < cols; c++) c: pw.FixedColumnWidth(widths[c])},
+      defaultVerticalAlignment: pw.TableCellVerticalAlignment.top,
+      children: [
+        for (var r = 0; r < rows.length; r++) tableRow(rows[r], header: hasHeader && r == 0),
+      ],
+    );
+  }
+
+  /// A table cell: its images (scaled to the column, captioned) or, with
+  /// images excluded, just their captions; then its text.
+  pw.Widget _tableCell(String cell, double width, double size,
+      {required bool header, required bool includeImages}) {
+    final style = pw.TextStyle(
+        fontSize: size, fontWeight: header ? pw.FontWeight.bold : null, lineSpacing: 1);
+    final children = <pw.Widget>[];
+    for (final m in _imageToken.allMatches(cell)) {
+      final caption = m[1]!.trim();
+      if (!includeImages) {
+        if (caption.isNotEmpty) children.add(_inline(caption, style: style));
+        continue;
+      }
+      final image = _image(m[2]!,
+          maxWidth: width - 2 * _cellPadding, maxHeight: _cellImageMaxHeight);
+      if (image == null) continue; // missing file: skipped, as elsewhere
+      children.add(image);
+      if (caption.isNotEmpty) {
+        children.add(_inline(caption, style: style.copyWith(fontSize: math.min(size, 9))));
+      }
+      children.add(pw.SizedBox(height: 2));
+    }
+    final text = cell.replaceAll(_imageToken, '').trim();
+    if (text.isNotEmpty) children.add(_inline(text, style: style));
+    return pw.Padding(
+      padding: const pw.EdgeInsets.all(_cellPadding),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: children),
+    );
+  }
 
   List<pw.Widget> _markdownToPdf(String markdown, {bool includeImages = true}) {
     final widgets = <pw.Widget>[];
     final buffer = StringBuffer();
 
-    // One widget per paragraph; `span` lets a paragraph taller than a page
-    // continue on the next one (pw.Text can't break across pages otherwise).
+    // One widget per paragraph.
     void flushBuffer() {
       final text = buffer.toString().trim();
       if (text.isNotEmpty) {
-        widgets.add(pw.Text(text, overflow: pw.TextOverflow.span));
+        widgets.add(_inline(text));
         widgets.add(pw.SizedBox(height: 6));
       }
       buffer.clear();
     }
 
-    for (final line in markdown.split('\n')) {
+    final lines = markdown.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
       if (line.trim().isEmpty) {
         flushBuffer();
         continue;
       }
+      // A GFM table: `|` lines whose second line is the delimiter row.
+      if (_isTableLine(line) && i + 1 < lines.length && _delimiterRow.hasMatch(lines[i + 1])) {
+        flushBuffer();
+        var end = i;
+        while (end < lines.length && _isTableLine(lines[end])) {
+          end++;
+        }
+        widgets.add(_table(TableData.fromMarkdown(lines.sublist(i, end).join('\n')),
+            includeImages: includeImages));
+        widgets.add(pw.SizedBox(height: 6));
+        i = end - 1;
+        continue;
+      }
       if (line.startsWith('## ')) {
         flushBuffer();
-        widgets.add(pw.Text(line.substring(3),
+        widgets.add(_inline(line.substring(3),
             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)));
         continue;
       }
       if (line.startsWith('### ')) {
         flushBuffer();
-        widgets.add(pw.Text(line.substring(4),
+        widgets.add(_inline(line.substring(4),
             style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)));
         continue;
       }
       if (line.startsWith('- ') || line.startsWith('* ')) {
         flushBuffer();
-        widgets.add(_bullet(line.substring(2)));
+        widgets.add(_bullet(_inline(line.substring(2))));
         continue;
       }
-      final imgMatch =
-          RegExp(r'!\[([^\]]*)\]\(image://([0-9a-fA-F]{64})\)').firstMatch(line);
+      final imgMatch = _imageToken.firstMatch(line);
       if (imgMatch != null) {
         flushBuffer();
         if (includeImages) {
