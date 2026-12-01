@@ -52,6 +52,10 @@ flutter:
   generate: true
   assets:
     - assets/icon/app_icon.png
+    # PDF typeface (SIL OFL 1.1; the licence ships with the fonts).
+    - assets/fonts/Lora-Regular.ttf
+    - assets/fonts/Lora-Bold.ttf
+    - assets/fonts/OFL.txt
 
 patrol:
   app_name: Recetarios de mamá

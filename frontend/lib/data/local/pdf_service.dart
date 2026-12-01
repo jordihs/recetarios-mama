@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -12,21 +13,42 @@ import 'package:recetarios/data/local/local_repository.dart';
 import 'package:recetarios/data/local/settings_store.dart';
 import 'package:recetarios/data/models.dart';
 
+/// Loads a bundled asset's bytes; [PdfService] uses it for its fonts.
+typedef FontLoader = Future<ByteData> Function(String assetPath);
+
 class PdfService {
   /// [compress] is true in the app; tests pass false so page objects and
-  /// text can be inspected in the output file.
+  /// text can be inspected in the output file. [fontLoader] defaults to the
+  /// app's asset bundle; tests read the same files from disk.
   PdfService(AppDatabase appDb, ImageStore imageStore, LocalRepository repo, SettingsStore settings,
-      {this.compress = true})
+      {this.compress = true, FontLoader? fontLoader})
       : _db = appDb.db,
         _imageStore = imageStore,
         _repo = repo,
-        _settings = settings;
+        _settings = settings,
+        _fontLoader = fontLoader ?? rootBundle.load;
+
+  /// Embedded PDF typeface (see assets/fonts/README.md).
+  static const regularFontAsset = 'assets/fonts/Lora-Regular.ttf';
+  static const boldFontAsset = 'assets/fonts/Lora-Bold.ttf';
 
   final Database _db;
   final ImageStore _imageStore;
   final LocalRepository _repo;
   final SettingsStore _settings;
   final bool compress;
+  final FontLoader _fontLoader;
+  Future<pw.ThemeData>? _theme;
+
+  /// Lora Regular/Bold as the document theme, loaded once per service.
+  Future<pw.ThemeData> _loadTheme() => _theme ??= () async {
+        final regular = await _fontLoader(regularFontAsset);
+        final bold = await _fontLoader(boldFontAsset);
+        return pw.ThemeData.withFont(base: pw.Font.ttf(regular), bold: pw.Font.ttf(bold));
+      }();
+
+  Future<pw.Document> _newDocument() async =>
+      pw.Document(compress: compress, theme: await _loadTheme());
 
   Future<String> buildRecipePdf(
     String recipeId, {
@@ -39,7 +61,7 @@ class PdfService {
     await Directory(dir).create(recursive: true);
     final path = p.join(dir, _sanitize('${recipe.title}.pdf'));
 
-    final pdf = pw.Document(compress: compress);
+    final pdf = await _newDocument();
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(40),
@@ -60,7 +82,7 @@ class PdfService {
     await Directory(dir).create(recursive: true);
     final path = p.join(dir, _sanitize('${book.title}.pdf'));
 
-    final pdf = pw.Document(compress: compress);
+    final pdf = await _newDocument();
 
     // Cover page
     pdf.addPage(pw.Page(
@@ -148,7 +170,7 @@ class PdfService {
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold)));
         }
         for (final item in group.items) {
-          widgets.add(pw.Text('• $item'));
+          widgets.add(_bullet(item));
         }
       }
       widgets.add(pw.SizedBox(height: 12));
@@ -171,6 +193,16 @@ class PdfService {
 
     return widgets;
   }
+
+  /// A list item: "•" in a fixed-width column, so wrapped lines align with
+  /// the item text (hanging indent).
+  pw.Widget _bullet(String text) => pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(width: 12, child: pw.Text('•')),
+          pw.Expanded(child: pw.Text(text)),
+        ],
+      );
 
   List<pw.Widget> _markdownToPdf(String markdown, {bool includeImages = true}) {
     final widgets = <pw.Widget>[];
@@ -200,7 +232,7 @@ class PdfService {
       }
       if (line.startsWith('- ') || line.startsWith('* ')) {
         flushBuffer();
-        widgets.add(pw.Text('• ${line.substring(2)}'));
+        widgets.add(_bullet(line.substring(2)));
         continue;
       }
       final imgMatch =

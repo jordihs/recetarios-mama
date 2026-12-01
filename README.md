@@ -19,7 +19,10 @@ process. Since v1.3.0 all domain logic runs in a Dart local data layer
 - **Full-text search** over recipes (standalone FTS5 table kept in sync by
   the repository plus an `AFTER DELETE` trigger).
 - **Library archives** (`.recetarios` ZIP: `library.json` + images) for
-  backup/restore, and PDF generation (`pdf` package).
+  backup/restore, and PDF generation (`pdf` package). PDFs embed the bundled
+  Lora typeface (`frontend/assets/fonts/`, official files under the SIL OFL;
+  see the README there), so they show bullets and typographic characters
+  beyond Latin-1.
 
 Data directory: `%LOCALAPPDATA%\recetarios-mama` on Windows,
 `$XDG_DATA_HOME/recetarios-mama` (or `~/.local/share/...`) on Linux, the app
