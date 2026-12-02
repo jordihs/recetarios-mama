@@ -1,4 +1,21 @@
-import 'package:file_picker/file_picker.dart';
+// LOCAL PATCH (see VENDORED.md): upstream imports these types from the
+// file_picker plugin, which applies the Kotlin Gradle Plugin itself (refused by
+// newer Flutter). The app never uses the editor's own image-upload picker, so
+// minimal local types keep this interface without the plugin.
+
+import 'dart:typed_data';
+
+enum FileType { any, media, image, video, audio, custom }
+
+enum FilePickerStatus { picking, done }
+
+class PlatformFile {
+  const PlatformFile({required this.name, this.path, this.bytes});
+
+  final String name;
+  final String? path;
+  final Uint8List? bytes;
+}
 
 class FilePickerResult {
   const FilePickerResult(this.files);

@@ -1,54 +1,35 @@
+// LOCAL PATCH (see VENDORED.md): upstream delegates to the file_picker plugin.
+// The app replaces the editor's image block and picks images itself, so this
+// picker is never reached; it reports "nothing picked".
+
 import 'package:appflowy_editor/src/editor/util/file_picker/file_picker_service.dart';
-import 'package:file_picker/file_picker.dart' as fp;
 
 class FilePicker implements FilePickerService {
   @override
-  Future<String?> getDirectoryPath({String? title}) {
-    return fp.FilePicker.platform.getDirectoryPath();
-  }
+  Future<String?> getDirectoryPath({String? title}) async => null;
 
   @override
   Future<FilePickerResult?> pickFiles({
     String? dialogTitle,
     String? initialDirectory,
-    fp.FileType type = fp.FileType.any,
+    FileType type = FileType.any,
     List<String>? allowedExtensions,
-    Function(fp.FilePickerStatus p1)? onFileLoading,
+    Function(FilePickerStatus p1)? onFileLoading,
     bool allowMultiple = false,
     bool withData = false,
     bool withReadStream = false,
     bool lockParentWindow = false,
-  }) async {
-    final result = await fp.FilePicker.platform.pickFiles(
-      dialogTitle: dialogTitle,
-      initialDirectory: initialDirectory,
-      type: type,
-      allowedExtensions: allowedExtensions,
-      onFileLoading: onFileLoading,
-      allowMultiple: allowMultiple,
-      withData: withData,
-      withReadStream: withReadStream,
-      lockParentWindow: lockParentWindow,
-    );
-    return FilePickerResult(result?.files ?? []);
-  }
+  }) async =>
+      null;
 
   @override
   Future<String?> saveFile({
     String? dialogTitle,
     String? fileName,
     String? initialDirectory,
-    fp.FileType type = fp.FileType.any,
+    FileType type = FileType.any,
     List<String>? allowedExtensions,
     bool lockParentWindow = false,
-  }) {
-    return fp.FilePicker.platform.saveFile(
-      dialogTitle: dialogTitle,
-      fileName: fileName,
-      initialDirectory: initialDirectory,
-      type: type,
-      allowedExtensions: allowedExtensions,
-      lockParentWindow: lockParentWindow,
-    );
-  }
+  }) async =>
+      null;
 }

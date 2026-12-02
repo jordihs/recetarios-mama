@@ -1,32 +1,21 @@
-import 'package:appflowy_editor/src/editor/util/platform_extension.dart';
-import 'package:device_info_plus/device_info_plus.dart';
-import 'package:keyboard_height_plugin/keyboard_height_plugin.dart';
+// LOCAL PATCH (see VENDORED.md): upstream listens to keyboard_height_plugin and
+// reads the Android SDK version through device_info_plus. Both plugins apply the
+// Kotlin Gradle Plugin themselves, which newer Flutter refuses to build. The app
+// never builds the mobile toolbar (the only creator of [instance]), so the
+// keyboard height it sees has always been 0; this stub keeps that behaviour and
+// the public surface without any plugin.
 
 typedef KeyboardHeightCallback = void Function(double height);
 
-// the KeyboardHeightPlugin only accepts one listener, so we need to create a
-//  singleton class to manage the multiple listeners.
 class KeyboardHeightObserver {
   static int androidSDKVersion = -1;
 
-  KeyboardHeightObserver._() {
-    if (PlatformExtension.isAndroid && androidSDKVersion == -1) {
-      DeviceInfoPlugin().androidInfo.then(
-            (value) => androidSDKVersion = value.version.sdkInt,
-          );
-    }
-    _keyboardHeightPlugin.onKeyboardHeightChanged((height) {
-      notify(height);
-
-      currentKeyboardHeight = height;
-    });
-  }
+  KeyboardHeightObserver._();
 
   static final KeyboardHeightObserver instance = KeyboardHeightObserver._();
   static double currentKeyboardHeight = 0;
 
   final List<KeyboardHeightCallback> _listeners = [];
-  final KeyboardHeightPlugin _keyboardHeightPlugin = KeyboardHeightPlugin();
 
   void addListener(KeyboardHeightCallback listener) {
     _listeners.add(listener);
@@ -38,15 +27,9 @@ class KeyboardHeightObserver {
 
   void dispose() {
     _listeners.clear();
-    _keyboardHeightPlugin.dispose();
   }
 
   void notify(double height) {
-    // the keyboard height will notify twice with the same value on Android
-    if (PlatformExtension.isAndroid && height == currentKeyboardHeight) {
-      return;
-    }
-
     for (final listener in _listeners) {
       listener(height);
     }

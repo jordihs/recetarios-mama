@@ -131,10 +131,20 @@ enabled (plugin symlinks). Android needs the Android SDK; the NDK and build
 tools are downloaded by Gradle on first build. Release APKs are currently
 signed with the debug key (fine for sideloading).
 
+Flutter is pinned at **3.44.1** locally, in CI and in the Release workflow;
+upgrade it deliberately, as its own change. The Android build uses Gradle
+9.3.1 (the minimum newer Flutter requires) with AGP 9 and built-in Kotlin
+still off (`android.builtInKotlin=false`): Flutter 3.44.1's Gradle plugin
+applies `kotlin-android` to plugins itself, which AGP rejects when built-in
+Kotlin is on. Turn it on together with the Flutter upgrade. The only plugin
+left that applies KGP itself is `patrol` (tests only); the vendored editor's
+KGP plugins were removed (`frontend/third_party/appflowy_editor/VENDORED.md`).
+
 CI (`.github/workflows/ci.yml`) runs analyze + tests on `main` and `NNN-*`
-branches. Pushing a `v*` tag (or running the Release workflow manually)
-builds the Windows installer and the Android APK and publishes a GitHub
-release.
+branches; the Android suite is retried once, because the test orchestrator
+occasionally loses a test. Pushing a `v*` tag (or running the Release
+workflow manually) builds the Windows installer and the Android APK and
+publishes a GitHub release.
 
 ## Data
 

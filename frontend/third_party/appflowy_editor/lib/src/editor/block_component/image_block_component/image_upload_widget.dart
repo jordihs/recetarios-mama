@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:appflowy_editor/appflowy_editor.dart';
-import 'package:file_picker/file_picker.dart' as fp;
+// LOCAL PATCH (see VENDORED.md): local picker types instead of file_picker.
+import '../../util/file_picker/file_picker_service.dart' as fp;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:string_validator/string_validator.dart';
