@@ -54,8 +54,8 @@ void main() {
       of: find.ancestor(of: find.text('Tortilla'), matching: find.byType(Card)).first,
       matching: find.byTooltip('Quitar de favoritos'),
     ));
-    await h.waitFor(find.text('Gazpacho'));
-    expect(find.text('Tortilla'), findsNothing);
+    await h.waitGone(find.text('Tortilla'));
+    expect(find.text('Gazpacho'), findsOneWidget);
   });
 
   testWidgets('favorites: Drag to reorder', (tester) async {

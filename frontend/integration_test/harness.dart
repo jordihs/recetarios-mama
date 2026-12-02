@@ -95,6 +95,17 @@ class AppHarness {
     await tester.pumpAndSettle();
   }
 
+  /// Pumps until [finder] matches nothing (e.g. a list item removed after an
+  /// async refresh), failing after [timeout].
+  Future<void> waitGone(Finder finder, {Duration timeout = const Duration(seconds: 20)}) async {
+    final end = DateTime.now().add(timeout);
+    while (finder.evaluate().isNotEmpty) {
+      if (DateTime.now().isAfter(end)) throw TestFailure('Timed out waiting for $finder to disappear');
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+  }
+
   /// Like [waitFor], but if [finder] doesn't show up it scrolls the
   /// screen's vertical lists to build and reveal it (forms and lists build
   /// lazily, so off-screen widgets don't exist yet).

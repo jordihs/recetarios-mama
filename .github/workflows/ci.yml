@@ -84,6 +84,7 @@ jobs:
           disable-animations: true
           working-directory: frontend
           script: |
-            adb push ../database/biblioteca.recetarios /sdcard/Download/biblioteca.recetarios
-            adb push patrol_test/Paella.receta /sdcard/Download/Paella.receta
+            # Shared storage may refuse writes for a while after boot; retry. (Each line runs on its own.)
+            for i in $(seq 1 30); do adb push ../database/biblioteca.recetarios /sdcard/Download/biblioteca.recetarios && break; sleep 2; done; [ "$i" -lt 30 ] || adb push ../database/biblioteca.recetarios /sdcard/Download/biblioteca.recetarios
+            for i in $(seq 1 30); do adb push patrol_test/Paella.receta /sdcard/Download/Paella.receta && break; sleep 2; done; [ "$i" -lt 30 ] || adb push patrol_test/Paella.receta /sdcard/Download/Paella.receta
             patrol test -t patrol_test/android_test.dart
