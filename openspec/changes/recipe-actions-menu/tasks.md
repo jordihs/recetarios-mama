@@ -29,7 +29,7 @@
   - `flutter analyze`;
   - `flutter test --concurrency=1`;
   - `flutter test integration_test -d windows`.
-- [ ] 4.3 Owner check on the phone: the recipe title shows much more, and print, export and delete work from the ⋮ menu.
+- [x] 4.3 Owner check on the phone: the recipe title shows much more, and print, export and delete work from the ⋮ menu.
 
 ## Workflow follow-up
 

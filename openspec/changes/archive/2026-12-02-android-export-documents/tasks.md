@@ -53,7 +53,7 @@
   - `flutter analyze`;
   - `flutter test --concurrency=1`;
   - `flutter test integration_test -d windows`.
-- [ ] 4.3 Owner check on an Android phone with the release APK:
+- [x] 4.3 Owner check on an Android phone with the release APK:
   - export the library, a book and a recipe;
   - check that the dialog opens in Documents;
   - check that the files show in the Files app;
