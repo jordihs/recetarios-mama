@@ -4,7 +4,7 @@ A local, offline recipe-book manager: organize cooking recipes into books and
 (nested) chapters, keep a Favorites shortlist, back up and restore the whole
 library, search everything, and print single recipes or whole books as PDF.
 The UI is in Spanish; all code and documentation are in English. Current
-version: **1.4.0**.
+version: **1.5.0**.
 
 ## Architecture
 
