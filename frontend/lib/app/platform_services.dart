@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -10,22 +11,30 @@ import 'package:path_provider/path_provider.dart';
 /// through [PlatformServices.instance], so integration tests can replace it
 /// with a fake that returns scripted files and records what would have been
 /// opened. The default implementation is a thin pass-through with no logic of
-/// its own.
+/// its own beyond the Android save flow ([AndroidExportSaver]).
 abstract class PlatformServices {
-  static PlatformServices instance = const _OsPlatformServices();
+  static PlatformServices instance = _OsPlatformServices();
 
   /// Restores the real implementation (call in test tearDown).
   @visibleForTesting
-  static void reset() => instance = const _OsPlatformServices();
+  static void reset() => instance = _OsPlatformServices();
 
   /// Lets the user pick one file of [types]; returns its bytes, or null if
   /// cancelled. Returning bytes (not a path) also covers Android content URIs.
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types);
 
-  /// Where to write a full library export named [suggestedName]: a save
-  /// dialog on desktop; the app's external files folder on Android.
-  /// Null if the user cancelled.
-  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types);
+  /// Saves an export (library, book or recipe) named [suggestedName] where the
+  /// user chooses: a save dialog on desktop, the system save dialog opening in
+  /// Documents on Android (straight into Documents if there is none — never a
+  /// private folder). [write] writes the file at the path it is given.
+  /// Returns where it was saved, for the confirmation message, or null if the
+  /// user cancelled. Throws [DocumentsUnwritableException] if Android could
+  /// not write to Documents.
+  Future<String?> saveExport(
+    String suggestedName,
+    List<XTypeGroup> types,
+    Future<void> Function(String path) write,
+  );
 
   /// Lets the user pick a folder; null if cancelled.
   Future<String?> pickDirectory();
@@ -34,8 +43,83 @@ abstract class PlatformServices {
   Future<void> openInOs(String path);
 }
 
+/// Android could not save an export to the shared Documents folder (no save
+/// dialog, and writing Documents directly failed or was not permitted).
+class DocumentsUnwritableException implements Exception {
+  const DocumentsUnwritableException([this.detail]);
+  final String? detail;
+  @override
+  String toString() => 'DocumentsUnwritableException: $detail';
+}
+
+/// Android export saving through the `recetarios/export` channel of
+/// `MainActivity`: the system save dialog (Storage Access Framework) opening
+/// in Documents; without one, straight into Documents. The export is written
+/// to a temp file first, then copied into the chosen document.
+class AndroidExportSaver {
+  AndroidExportSaver({
+    this.channel = const MethodChannel('recetarios/export'),
+    Future<Directory> Function()? tempDir,
+  }) : _tempDir = tempDir ?? getTemporaryDirectory;
+
+  final MethodChannel channel;
+  final Future<Directory> Function() _tempDir;
+
+  /// Test hook: act as if the device had no save dialog, so Patrol can drive
+  /// the real "straight into Documents" path.
+  @visibleForTesting
+  static bool simulateNoDialog = false;
+
+  Future<String?> save(String name, Future<void> Function(String path) write) async {
+    String? uri;
+    var noDialog = simulateNoDialog;
+    if (!noDialog) {
+      try {
+        // Asked first, so cancelling costs nothing.
+        uri = await channel.invokeMethod<String>('createDocument', {'name': name});
+        if (uri == null) return null;
+      } on PlatformException catch (e) {
+        if (e.code != 'no_dialog') rethrow;
+        noDialog = true;
+      }
+    }
+
+    final dir = Directory(p.join((await _tempDir()).path, 'export'));
+    await dir.create(recursive: true);
+    final temp = p.join(dir.path, name);
+    try {
+      if (noDialog) {
+        await write(temp);
+        try {
+          return await channel.invokeMethod<String>(
+            'saveToDocuments',
+            {'name': name, 'source': temp},
+          );
+        } on PlatformException catch (e) {
+          throw DocumentsUnwritableException(e.message ?? e.code);
+        }
+      }
+      try {
+        await write(temp);
+        return await channel.invokeMethod<String>('writeDocument', {'uri': uri, 'source': temp});
+      } catch (_) {
+        // Leave no empty document behind.
+        try {
+          await channel.invokeMethod<void>('deleteDocument', {'uri': uri});
+        } catch (_) {}
+        rethrow;
+      }
+    } finally {
+      final f = File(temp);
+      if (f.existsSync()) await f.delete();
+    }
+  }
+}
+
 class _OsPlatformServices implements PlatformServices {
-  const _OsPlatformServices();
+  _OsPlatformServices();
+
+  final _android = AndroidExportSaver();
 
   @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async {
@@ -44,17 +128,17 @@ class _OsPlatformServices implements PlatformServices {
   }
 
   @override
-  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types) async {
-    if (Platform.isAndroid) {
-      // file_selector doesn't support getSaveLocation on Android.
-      // Write to the app's external files dir, accessible via USB file transfer.
-      final ext = await getExternalStorageDirectory();
-      final dir = ext ?? await getApplicationDocumentsDirectory();
-      return p.join(dir.path, suggestedName);
-    }
+  Future<String?> saveExport(
+    String suggestedName,
+    List<XTypeGroup> types,
+    Future<void> Function(String path) write,
+  ) async {
+    if (Platform.isAndroid) return _android.save(suggestedName, write);
     final location =
         await getSaveLocation(suggestedName: suggestedName, acceptedTypeGroups: types);
-    return location?.path;
+    if (location == null) return null;
+    await write(location.path);
+    return location.path;
   }
 
   @override

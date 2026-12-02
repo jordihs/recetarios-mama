@@ -42,7 +42,11 @@ Future<void> _error(BuildContext context, Object error) async {
     context: context,
     builder: (context) => AlertDialog(
       title: Text(l10n.errorTitle),
-      content: Text(error is ArchiveException ? error.message : '$error'),
+      content: Text(switch (error) {
+        ArchiveException() => error.message,
+        DocumentsUnwritableException() => l10n.documentsUnwritable,
+        _ => '$error',
+      }),
       actions: [
         FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.accept)),
       ],
@@ -88,13 +92,13 @@ Future<void> exportBookFileFlow(
   String title,
 ) async {
   final l10n = AppLocalizations.of(context)!;
-  final path = await PlatformServices.instance.libraryExportPath(_fileName(title, 'libro'), const [
-    _bookType,
-  ]);
-  if (path == null || !context.mounted) return;
   try {
-    await ref.read(itemFileServiceProvider).exportBook(bookId, path);
-    if (context.mounted) _snack(context, l10n.bookFileExported(path));
+    final saved = await PlatformServices.instance.saveExport(
+      _fileName(title, 'libro'),
+      const [_bookType],
+      (path) => ref.read(itemFileServiceProvider).exportBook(bookId, path),
+    );
+    if (saved != null && context.mounted) _snack(context, l10n.bookFileExported(saved));
   } catch (e) {
     if (context.mounted) await _error(context, e);
   }
@@ -107,13 +111,13 @@ Future<void> exportRecipeFileFlow(
   String title,
 ) async {
   final l10n = AppLocalizations.of(context)!;
-  final path = await PlatformServices.instance.libraryExportPath(_fileName(title, 'receta'), const [
-    _recipeType,
-  ]);
-  if (path == null || !context.mounted) return;
   try {
-    await ref.read(itemFileServiceProvider).exportRecipe(recipeId, path);
-    if (context.mounted) _snack(context, l10n.recipeFileExported(path));
+    final saved = await PlatformServices.instance.saveExport(
+      _fileName(title, 'receta'),
+      const [_recipeType],
+      (path) => ref.read(itemFileServiceProvider).exportRecipe(recipeId, path),
+    );
+    if (saved != null && context.mounted) _snack(context, l10n.recipeFileExported(saved));
   } catch (e) {
     if (context.mounted) await _error(context, e);
   }

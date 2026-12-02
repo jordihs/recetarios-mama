@@ -4,7 +4,8 @@
 //   patrol test -t patrol_test/android_test.dart
 // Covers what only fails on Android: the system document picker (content
 // URIs), a full library restore with SQLite on Android, search and PDF
-// generation on the device, and where Android exports land.
+// generation on the device, and the system save dialog for exports
+// (they land in the shared Documents folder).
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -26,8 +27,12 @@ class _RecordOpen implements PlatformServices {
   @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) => _real.pickFileBytes(types);
   @override
-  Future<String?> libraryExportPath(String name, List<XTypeGroup> types) =>
-      _real.libraryExportPath(name, types);
+  Future<String?> saveExport(
+    String name,
+    List<XTypeGroup> types,
+    Future<void> Function(String path) write,
+  ) =>
+      _real.saveExport(name, types, write);
   @override
   Future<String?> pickDirectory() => _real.pickDirectory();
   @override
@@ -80,29 +85,102 @@ void main() {
     await h.restart();
 
     await h.openAppBarMenu();
-    await h.tapText('Exportar biblioteca');
-    await h.waitFor(find.textContaining('Biblioteca exportada en'));
-    final shown = (find.textContaining('Biblioteca exportada en').evaluate().first.widget as Text).data!;
-    final path = shown.substring(shown.indexOf('/'));
-    expect(path, contains('/Android/data/net.posteo.jordihernandez.recetarios/files/'));
-    expect(path, endsWith('biblioteca.recetarios'));
-    expect(File(path).existsSync(), isTrue);
+    await _startExport(h, find.text('Exportar biblioteca'));
+    await _acceptSaveDialog($);
+    final label = await _shownLabel(h, 'Biblioteca exportada en ');
+    expect(label, matches(RegExp(r'^Documents/biblioteca( \(\d+\))?\.recetarios$')));
   });
 
-  patrolTest('book-recipe-exchange: Export a book on Android', ($) async {
+  patrolTest('library-backup: Cancel an export on Android', ($) async {
+    final h = await AppHarness.start($.tester, realPlatform: true);
+    await h.openAppBarMenu();
+    await _startExport(h, find.text('Exportar biblioteca'));
+    await $.platform.android
+        .waitUntilVisible(_saveButton, timeout: const Duration(seconds: 10));
+    // Back first walks up the folders the dialog opened in; press it until
+    // the dialog is gone.
+    for (var i = 0; i < 5; i++) {
+      await $.platform.android.pressBack();
+      try {
+        await $.platform.android
+            .waitUntilVisible(_saveButton, timeout: const Duration(seconds: 2));
+      } catch (_) {
+        break;
+      }
+    }
+    await h.settle();
+    await Future<void>.delayed(const Duration(seconds: 2));
+    await h.settle();
+    expect(find.textContaining('Biblioteca exportada en'), findsNothing);
+  });
+
+  patrolTest('library-backup: No save dialog on Android', ($) async {
+    final h = await AppHarness.start($.tester, realPlatform: true);
+    // patrol_test/ is not a test directory to the analyzer.
+    // ignore: invalid_use_of_visible_for_testing_member
+    AndroidExportSaver.simulateNoDialog = true;
+    // ignore: invalid_use_of_visible_for_testing_member
+    addTearDown(() => AndroidExportSaver.simulateNoDialog = false);
+
+    await h.openAppBarMenu();
+    await _startExport(h, find.text('Exportar biblioteca'));
+    // Android 9 and earlier ask for storage permission first. Polled briefly
+    // so the confirmation (a 4 s snackbar) isn't missed meanwhile.
+    final mobile = $.platform.mobile;
+    final end = DateTime.now().add(const Duration(seconds: 30));
+    while (find.textContaining('Biblioteca exportada en ').evaluate().isEmpty &&
+        DateTime.now().isBefore(end)) {
+      if (await mobile.isPermissionDialogVisible(timeout: const Duration(milliseconds: 500))) {
+        await mobile.grantPermissionWhenInUse();
+      }
+      await h.tester.pump(const Duration(milliseconds: 100));
+    }
+    final label = await _shownLabel(h, 'Biblioteca exportada en ');
+    expect(label, matches(RegExp(r'^Documents/biblioteca( \(\d+\))?\.recetarios$')));
+  });
+
+  patrolTest(
+      'book-recipe-exchange: Export a book on Android + Name already taken on Android',
+      ($) async {
     final h = await AppHarness.start($.tester, realPlatform: true);
     final book = await h.repo.createBook(title: 'Cocina');
     await h.repo.createChapter(book.id, title: 'Arroces');
     await h.restart();
 
-    await h.openCardMenu('Cocina');
-    await h.tapText('Exportar libro (.libro)');
-    await h.waitFor(find.textContaining('Libro exportado en'));
-    final shown = (find.textContaining('Libro exportado en').evaluate().first.widget as Text).data!;
-    final path = shown.substring(shown.indexOf('/'));
-    expect(path, contains('/Android/data/net.posteo.jordihernandez.recetarios/files/'));
-    expect(path, endsWith('Cocina.libro'));
-    expect(File(path).existsSync(), isTrue);
+    Future<String> export() async {
+      await h.openCardMenu('Cocina');
+      await _startExport(h, find.text('Exportar libro (.libro)'));
+      await _acceptSaveDialog($);
+      final label = await _shownLabel(h, 'Libro exportado en ');
+      // Let the snackbar go, so the next export's message is the only one.
+      ScaffoldMessenger.of(h.tester.element(find.byType(Scaffold).first)).clearSnackBars();
+      await h.settle();
+      return label;
+    }
+
+    final first = await export();
+    expect(first, matches(RegExp(r'^Documents/Cocina( \(\d+\))?\.libro$')));
+
+    // The same name again: the first file stays, the second is numbered.
+    final second = await export();
+    expect(second, isNot(first));
+    expect(second, matches(RegExp(r'^Documents/Cocina \(\d+\)\.libro$')));
+  });
+
+  patrolTest('book-recipe-exchange: Export a recipe on Android', ($) async {
+    final h = await AppHarness.start($.tester, realPlatform: true);
+    final book = await h.repo.createBook(title: 'Cocina');
+    final arroces = await h.repo.createChapter(book.id, title: 'Arroces');
+    await h.repo.createRecipe(arroces.id, {'title': 'Paella'});
+    await h.restart();
+
+    await h.tapText('Cocina');
+    await h.tapText('Arroces');
+    await h.tapText('Paella');
+    await _startExport(h, find.byTooltip('Exportar receta'));
+    await _acceptSaveDialog($);
+    final label = await _shownLabel(h, 'Receta exportada en ');
+    expect(label, matches(RegExp(r'^Documents/Paella( \(\d+\))?\.receta$')));
   });
 
   patrolTest('book-recipe-exchange: Pick a recipe from Downloads on Android', ($) async {
@@ -132,3 +210,26 @@ void main() {
     expect((await h.repo.listRecipes(paellas.id)).map((r) => r.title), ['Paella']);
   });
 }
+
+/// Taps what starts an export, without waiting for animations to settle:
+/// the system dialog stops the app, so no frames would come to settle them.
+Future<void> _startExport(AppHarness h, Finder finder) async {
+  await h.reveal(finder);
+  await h.tester.tap(finder.first);
+  await h.tester.pump();
+}
+
+/// The save button of the system save dialog (DocumentsUI).
+final _saveButton = AndroidSelector(resourceName: 'android:id/button1');
+
+/// Accepts the system save dialog as it opens (in Documents, suggested name).
+Future<void> _acceptSaveDialog(PatrolIntegrationTester $) =>
+    $.platform.android.tap(_saveButton, timeout: const Duration(seconds: 15));
+
+/// The place named in the confirmation message that starts with [prefix].
+Future<String> _shownLabel(AppHarness h, String prefix) async {
+  await h.waitFor(find.textContaining(prefix), timeout: const Duration(seconds: 60));
+  final shown = (find.textContaining(prefix).evaluate().first.widget as Text).data!;
+  return shown.substring(prefix.length);
+}
+

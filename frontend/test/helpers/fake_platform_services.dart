@@ -28,10 +28,19 @@ class FakePlatformServices implements PlatformServices {
   /// File names the app suggested to the save dialog, in order.
   final List<String> suggestedNames = [];
 
+  /// Pops [exportPathQueue] (null or empty = cancelled), writes the export
+  /// there and returns that path as the location shown to the user.
   @override
-  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types) async {
+  Future<String?> saveExport(
+    String suggestedName,
+    List<XTypeGroup> types,
+    Future<void> Function(String path) write,
+  ) async {
     suggestedNames.add(suggestedName);
-    return exportPathQueue.isEmpty ? null : exportPathQueue.removeAt(0);
+    final path = exportPathQueue.isEmpty ? null : exportPathQueue.removeAt(0);
+    if (path == null) return null;
+    await write(path);
+    return path;
   }
 
   @override

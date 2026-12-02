@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for saving exports straight into Documents on Android 7-9 when the
+         device has no system save dialog (MainActivity.saveToDocuments). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <application
         android:label="recetarios"
         android:name="${applicationName}"

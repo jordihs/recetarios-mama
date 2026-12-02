@@ -490,6 +490,12 @@ abstract class AppLocalizations {
   /// **'Receta exportada en {path}'**
   String recipeFileExported(Object path);
 
+  /// No description provided for @documentsUnwritable.
+  ///
+  /// In es, this message translates to:
+  /// **'No se ha podido guardar en Documentos'**
+  String get documentsUnwritable;
+
   /// No description provided for @bookFileImported.
   ///
   /// In es, this message translates to:

@@ -43,6 +43,16 @@ Data directory: `%LOCALAPPDATA%\recetarios-mama` on Windows,
 `$XDG_DATA_HOME/recetarios-mama` (or `~/.local/share/...`) on Linux, the app
 documents directory on Android.
 
+Exports (library, book, recipe) go through `PlatformServices.saveExport`
+(`frontend/lib/app/platform_services.dart`): a save dialog on desktop; on
+Android the system save dialog (Storage Access Framework) opening in the
+shared Documents folder, through the `recetarios/export` method channel in
+`MainActivity.kt`. The export is written to a temp file and copied into the
+chosen document. Without a save dialog it is written straight into Documents
+(MediaStore on Android 10+, the public folder with `WRITE_EXTERNAL_STORAGE`
+on Android 7–9), with a numbered name if taken; never the app's private
+folder.
+
 Rich content (book/chapter introductions, recipe introduction and
 preparation) is stored as **markdown** (CommonMark + GFM tables; images as
 `image://<sha256>` URIs). One canonical document feeds screen rendering, the

@@ -101,7 +101,11 @@ class _FakePlatform implements PlatformServices {
   final suggestedNames = <String>[];
 
   @override
-  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types) async {
+  Future<String?> saveExport(
+    String suggestedName,
+    List<XTypeGroup> types,
+    Future<void> Function(String path) write,
+  ) async {
     suggestedNames.add(suggestedName);
     return null;
   }

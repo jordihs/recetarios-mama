@@ -25,7 +25,10 @@ android {
         versionName = flutter.versionName
         // Patrol end-to-end tests (frontend/patrol_test/).
         testInstrumentationRunner = "pl.leancode.patrol.PatrolJUnitRunner"
-        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        // No clearPackageData: each test already runs on its own temp data
+        // folder (integration_test/harness.dart), and clearing data between
+        // tests made Android kill the next test's process as it started
+        // ("remove task"), so the orchestrator dropped every other test.
     }
 
     testOptions {

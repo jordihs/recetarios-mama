@@ -74,6 +74,7 @@
   "@bookFileExported": { "placeholders": { "path": {} } },
   "recipeFileExported": "Receta exportada en {path}",
   "@recipeFileExported": { "placeholders": { "path": {} } },
+  "documentsUnwritable": "No se ha podido guardar en Documentos",
   "bookFileImported": "Libro importado",
   "recipeFileImported": "Receta importada en {place}",
   "@recipeFileImported": { "placeholders": { "place": {} } },

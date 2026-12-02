@@ -226,6 +226,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get documentsUnwritable => 'No se ha podido guardar en Documentos';
+
+  @override
   String get bookFileImported => 'Libro importado';
 
   @override

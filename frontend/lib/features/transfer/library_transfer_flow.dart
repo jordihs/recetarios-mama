@@ -14,19 +14,24 @@ const _archiveTypeGroup =
 Future<void> exportLibraryFlow(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context)!;
 
-  final savePath = await PlatformServices.instance
-      .libraryExportPath('biblioteca.recetarios', const [_archiveTypeGroup]);
-  if (savePath == null || !context.mounted) return;
-
   try {
-    await ref.read(archiveServiceProvider).export(savePath);
-    if (context.mounted) {
+    final saved = await PlatformServices.instance.saveExport(
+      'biblioteca.recetarios',
+      const [_archiveTypeGroup],
+      (path) => ref.read(archiveServiceProvider).export(path),
+    );
+    if (saved != null && context.mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.exportLibraryDone(savePath))));
+          .showSnackBar(SnackBar(content: Text(l10n.exportLibraryDone(saved))));
     }
   } on ArchiveException catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  } on DocumentsUnwritableException {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.documentsUnwritable)));
     }
   } catch (e) {
     if (context.mounted) {
