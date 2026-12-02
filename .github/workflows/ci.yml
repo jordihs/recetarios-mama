@@ -85,4 +85,5 @@ jobs:
           working-directory: frontend
           script: |
             adb push ../database/biblioteca.recetarios /sdcard/Download/biblioteca.recetarios
+            adb push patrol_test/Paella.receta /sdcard/Download/Paella.receta
             patrol test -t patrol_test/android_test.dart
