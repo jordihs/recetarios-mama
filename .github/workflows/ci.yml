@@ -87,4 +87,16 @@ jobs:
             # Shared storage may refuse writes for a while after boot; retry. (Each line runs on its own.)
             for i in $(seq 1 30); do adb push ../database/biblioteca.recetarios /sdcard/Download/biblioteca.recetarios && break; sleep 2; done; [ "$i" -lt 30 ] || adb push ../database/biblioteca.recetarios /sdcard/Download/biblioteca.recetarios
             for i in $(seq 1 30); do adb push patrol_test/Paella.receta /sdcard/Download/Paella.receta && break; sleep 2; done; [ "$i" -lt 30 ] || adb push patrol_test/Paella.receta /sdcard/Download/Paella.receta
-            patrol test -t patrol_test/android_test.dart
+            adb logcat -c
+            # On failure, keep the device log for the artifact below before the emulator goes away.
+            patrol test -t patrol_test/android_test.dart || { adb logcat -d > logcat.txt; exit 1; }
+      - name: Upload Android test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-diagnostics
+          if-no-files-found: ignore
+          path: |
+            frontend/logcat.txt
+            frontend/build/app/reports/androidTests/
+            frontend/build/app/outputs/androidTest-results/
