@@ -8,6 +8,7 @@ import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_actions.dart';
 import 'package:recetarios/features/books/export_book_pdf.dart';
 import 'package:recetarios/features/books/favorites_card.dart';
+import 'package:recetarios/features/transfer/item_transfer_flow.dart';
 import 'package:recetarios/features/transfer/library_transfer_flow.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 import 'package:recetarios/widgets/item_card.dart';
@@ -16,8 +17,9 @@ final booksRepositoryProvider = Provider<BooksRepository>(
   (ref) => BooksRepository(ref.watch(repositoryProvider)),
 );
 
-final bookListProvider =
-    FutureProvider<List<ItemSummary>>((ref) => ref.watch(booksRepositoryProvider).list());
+final bookListProvider = FutureProvider<List<ItemSummary>>(
+  (ref) => ref.watch(booksRepositoryProvider).list(),
+);
 
 final bookDetailProvider = FutureProvider.family<BookDetail, String>(
   (ref, id) => ref.watch(booksRepositoryProvider).get(id),
@@ -58,6 +60,16 @@ class BookListScreen extends ConsumerWidget {
                 child: Text(l10n.importLibrary),
               ),
               MenuItemButton(
+                leadingIcon: const Icon(Icons.menu_book),
+                onPressed: () => importBookFileFlow(context, ref),
+                child: Text(l10n.importBookFile),
+              ),
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.restaurant),
+                onPressed: () => importRecipeFileFlow(context, ref),
+                child: Text(l10n.importRecipeFile),
+              ),
+              MenuItemButton(
                 leadingIcon: const Icon(Icons.settings),
                 onPressed: () => context.push('/settings'),
                 child: Text(l10n.settings),
@@ -77,10 +89,8 @@ class BookListScreen extends ConsumerWidget {
           Expanded(
             child: books.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => _ErrorRetry(
-                message: '$error',
-                onRetry: () => ref.invalidate(bookListProvider),
-              ),
+              error: (error, _) =>
+                  _ErrorRetry(message: '$error', onRetry: () => ref.invalidate(bookListProvider)),
               data: (items) {
                 if (items.isEmpty) {
                   return Center(
@@ -150,6 +160,11 @@ class _BookMenu extends ConsumerWidget {
           leadingIcon: const Icon(Icons.picture_as_pdf),
           onPressed: () => exportBookPdfFlow(context, ref, item.id),
           child: Text(l10n.exportBookPdf),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.save_alt),
+          onPressed: () => exportBookFileFlow(context, ref, item.id, item.title),
+          child: Text(l10n.exportBookFile),
         ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.delete),

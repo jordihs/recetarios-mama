@@ -454,6 +454,120 @@ abstract class AppLocalizations {
   /// **'Biblioteca importada correctamente'**
   String get importLibraryDone;
 
+  /// No description provided for @exportBookFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar libro (.libro)'**
+  String get exportBookFile;
+
+  /// No description provided for @exportRecipeFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar receta'**
+  String get exportRecipeFile;
+
+  /// No description provided for @importBookFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar libro'**
+  String get importBookFile;
+
+  /// No description provided for @importRecipeFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar receta'**
+  String get importRecipeFile;
+
+  /// No description provided for @bookFileExported.
+  ///
+  /// In es, this message translates to:
+  /// **'Libro exportado en {path}'**
+  String bookFileExported(Object path);
+
+  /// No description provided for @recipeFileExported.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta exportada en {path}'**
+  String recipeFileExported(Object path);
+
+  /// No description provided for @bookFileImported.
+  ///
+  /// In es, this message translates to:
+  /// **'Libro importado'**
+  String get bookFileImported;
+
+  /// No description provided for @recipeFileImported.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta importada en {place}'**
+  String recipeFileImported(Object place);
+
+  /// No description provided for @bookAlreadyThere.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya tienes el libro «{title}»'**
+  String bookAlreadyThere(Object title);
+
+  /// No description provided for @recipeAlreadyThere.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya hay una receta «{title}» en este capítulo'**
+  String recipeAlreadyThere(Object title);
+
+  /// No description provided for @replaceOrKeepBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes reemplazarlo por el importado o conservar ambos.'**
+  String get replaceOrKeepBody;
+
+  /// No description provided for @replace.
+  ///
+  /// In es, this message translates to:
+  /// **'Reemplazar'**
+  String get replace;
+
+  /// No description provided for @keepBoth.
+  ///
+  /// In es, this message translates to:
+  /// **'Conservar ambos'**
+  String get keepBoth;
+
+  /// No description provided for @importRecipeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar «{title}»'**
+  String importRecipeTitle(Object title);
+
+  /// No description provided for @book.
+  ///
+  /// In es, this message translates to:
+  /// **'Libro'**
+  String get book;
+
+  /// No description provided for @chapter.
+  ///
+  /// In es, this message translates to:
+  /// **'Capítulo'**
+  String get chapter;
+
+  /// No description provided for @originalChapter.
+  ///
+  /// In es, this message translates to:
+  /// **'Capítulo original: {path}'**
+  String originalChapter(Object path);
+
+  /// No description provided for @willBeCreated.
+  ///
+  /// In es, this message translates to:
+  /// **'(se creará)'**
+  String get willBeCreated;
+
+  /// No description provided for @importAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar'**
+  String get importAction;
+
   /// No description provided for @exportBookPdf.
   ///
   /// In es, this message translates to:

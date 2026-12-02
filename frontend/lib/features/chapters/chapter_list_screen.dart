@@ -10,6 +10,7 @@ import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
 import 'package:recetarios/features/books/export_book_pdf.dart';
 import 'package:recetarios/features/recipes/recipe_list_section.dart';
+import 'package:recetarios/features/transfer/item_transfer_flow.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 import 'package:recetarios/widgets/favorite_toggle.dart';
 import 'package:recetarios/widgets/item_card.dart';
@@ -67,6 +68,12 @@ class ChapterListScreen extends ConsumerWidget {
         actions: [
           if (chapterId != null) FavoriteToggle(id: chapterId!, kind: FavoriteKind.chapter),
           if (chapterId == null) _ExportBookButton(bookId: bookId),
+          if (chapterId == null)
+            IconButton(
+              tooltip: l10n.exportBookFile,
+              icon: const Icon(Icons.ios_share),
+              onPressed: () => exportBookFileFlow(context, ref, bookId, parentTitle),
+            ),
           IconButton(
             tooltip: editTooltip,
             icon: const Icon(Icons.edit),

@@ -25,9 +25,14 @@ class FakePlatformServices implements PlatformServices {
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async =>
       fileQueue.isEmpty ? null : fileQueue.removeAt(0);
 
+  /// File names the app suggested to the save dialog, in order.
+  final List<String> suggestedNames = [];
+
   @override
-  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types) async =>
-      exportPathQueue.isEmpty ? null : exportPathQueue.removeAt(0);
+  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types) async {
+    suggestedNames.add(suggestedName);
+    return exportPathQueue.isEmpty ? null : exportPathQueue.removeAt(0);
+  }
 
   @override
   Future<String?> pickDirectory() async =>

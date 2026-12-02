@@ -1,5 +1,6 @@
 // Android suite (run on an emulator or device with Patrol):
 //   adb push ../database/biblioteca.recetarios /sdcard/Download/
+//   adb push patrol_test/Paella.receta /sdcard/Download/
 //   patrol test -t patrol_test/android_test.dart
 // Covers what only fails on Android: the system document picker (content
 // URIs), a full library restore with SQLite on Android, search and PDF
@@ -86,5 +87,48 @@ void main() {
     expect(path, contains('/Android/data/net.posteo.jordihernandez.recetarios/files/'));
     expect(path, endsWith('biblioteca.recetarios'));
     expect(File(path).existsSync(), isTrue);
+  });
+
+  patrolTest('book-recipe-exchange: Export a book on Android', ($) async {
+    final h = await AppHarness.start($.tester, realPlatform: true);
+    final book = await h.repo.createBook(title: 'Cocina');
+    await h.repo.createChapter(book.id, title: 'Arroces');
+    await h.restart();
+
+    await h.openCardMenu('Cocina');
+    await h.tapText('Exportar libro (.libro)');
+    await h.waitFor(find.textContaining('Libro exportado en'));
+    final shown = (find.textContaining('Libro exportado en').evaluate().first.widget as Text).data!;
+    final path = shown.substring(shown.indexOf('/'));
+    expect(path, contains('/Android/data/net.posteo.jordihernandez.recetarios/files/'));
+    expect(path, endsWith('Cocina.libro'));
+    expect(File(path).existsSync(), isTrue);
+  });
+
+  patrolTest('book-recipe-exchange: Pick a recipe from Downloads on Android', ($) async {
+    // Needs Paella.receta (from Cocina › Arroces › Paellas) in Downloads; see
+    // the README. This library has the book and chapter, built separately.
+    final h = await AppHarness.start($.tester, realPlatform: true);
+    final book = await h.repo.createBook(title: 'Cocina');
+    final arroces = await h.repo.createChapter(book.id, title: 'Arroces');
+    final paellas =
+        await h.repo.createChapter(book.id, title: 'Paellas', parentChapterId: arroces.id);
+    await h.restart();
+
+    await h.openAppBarMenu();
+    await h.tapText('Importar receta');
+    final android = $.platform.android;
+    try {
+      await android.waitUntilVisible(AndroidSelector(text: 'Paella.receta'),
+          timeout: const Duration(seconds: 5));
+    } catch (_) {
+      await android.tap(AndroidSelector(contentDescription: 'Show roots'));
+      await android.tap(AndroidSelector(text: 'Downloads'));
+    }
+    await android.tap(AndroidSelector(text: 'Paella.receta'));
+    await h.waitFor(find.text('Capítulo original: Arroces › Paellas'));
+    await h.tap(find.widgetWithText(FilledButton, 'Importar'));
+    await h.waitFor(find.text('Receta importada en Cocina › Arroces › Paellas'));
+    expect((await h.repo.listRecipes(paellas.id)).map((r) => r.title), ['Paella']);
   });
 }

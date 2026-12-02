@@ -97,8 +97,14 @@ class _FakePlatform implements PlatformServices {
   @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async => null;
 
+  /// Names suggested to the save dialog (which is always cancelled).
+  final suggestedNames = <String>[];
+
   @override
-  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types) async => null;
+  Future<String?> libraryExportPath(String suggestedName, List<XTypeGroup> types) async {
+    suggestedNames.add(suggestedName);
+    return null;
+  }
 
   @override
   Future<String?> pickDirectory() async => null;
@@ -184,6 +190,26 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsNothing);
     expect(_exportButton(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('book-recipe-exchange: Export from the book page', (tester) async {
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1'),
+      chaptersByParent: const {},
+    ));
+    await tester.pumpAndSettle();
+
+    // Cancelled at the (fake) save dialog: only the suggested name matters.
+    await tester.tap(find.byTooltip('Exportar libro (.libro)'));
+    await tester.pumpAndSettle();
+    expect(platform.suggestedNames, ['Libro book-1.libro']);
+
+    await tester.pumpWidget(await _wrap(
+      const ChapterListScreen(bookId: 'book-1', chapterId: 'c1'),
+      chaptersByParent: const {},
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Exportar libro (.libro)'), findsNothing);
   });
 
   testWidgets('pdf-export: No print button on chapter pages', (tester) async {

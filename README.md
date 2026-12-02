@@ -25,6 +25,14 @@ process. Since v1.3.0 all domain logic runs in a Dart local data layer
   there), so they show bullets and typographic characters beyond Latin-1.
   PDFs render the formatting the content editor offers (headings, bold,
   italic, lists, tables, images).
+- **Book and recipe files** for sharing single items: `.libro` (one book with
+  its chapters, recipes and images) and `.receta` (one recipe, its images and
+  its origin book and chapter path). Both are ZIPs with a `libro.json` /
+  `receta.json` manifest (format version 1, with a `kind`) like
+  `.recetarios`, and all three share one serialisation
+  (`frontend/lib/data/local/library_json.dart`). Imports add to the library
+  (`item_file_service.dart`); existing books, chapters and recipes are
+  matched by id, else by title.
 - **Book index**, generated from the book's tree of chapters, sub-chapters
   and recipes (`frontend/lib/data/book_index.dart`, never stored or edited).
   The book page shows it as a collapsible, linked list. Book PDFs print it
@@ -98,6 +106,7 @@ Every scenario in `openspec/specs/` has an automated test named
 
   ```powershell
   adb push database/biblioteca.recetarios /sdcard/Download/
+  adb push frontend/patrol_test/Paella.receta /sdcard/Download/
   cd frontend; $env:PATROL_ANALYTICS_ENABLED = "false"; patrol test -t patrol_test/android_test.dart
   ```
 

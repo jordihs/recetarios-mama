@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/data/models.dart';
 import 'package:recetarios/features/recipes/print_dialog.dart';
+import 'package:recetarios/features/transfer/item_transfer_flow.dart';
 import 'package:recetarios/features/recipes/recipe_actions.dart';
 import 'package:recetarios/features/recipes/recipe_edit_form.dart';
 import 'package:recetarios/features/recipes/recipe_list_section.dart';
@@ -19,11 +20,7 @@ final recipeDetailProvider = FutureProvider.family<Recipe, String>(
 );
 
 class RecipeViewScreen extends ConsumerStatefulWidget {
-  const RecipeViewScreen({
-    super.key,
-    required this.recipeId,
-    this.startInEditMode = false,
-  });
+  const RecipeViewScreen({super.key, required this.recipeId, this.startInEditMode = false});
 
   final String recipeId;
   final bool startInEditMode;
@@ -91,10 +88,7 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(l10n.keepEditing),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.discard),
-          ),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.discard)),
         ],
       ),
     );
@@ -124,6 +118,12 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
                 tooltip: l10n.print,
                 icon: const Icon(Icons.print),
                 onPressed: () => printRecipeFlow(context, ref, widget.recipeId),
+              ),
+              IconButton(
+                tooltip: l10n.exportRecipeFile,
+                icon: const Icon(Icons.ios_share),
+                onPressed: () =>
+                    exportRecipeFileFlow(context, ref, widget.recipeId, recipe.value!.title),
               ),
               IconButton(
                 tooltip: l10n.edit,
@@ -166,10 +166,7 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        OutlinedButton(
-                          onPressed: _discard,
-                          child: Text(l10n.discardChanges),
-                        ),
+                        OutlinedButton(onPressed: _discard, child: Text(l10n.discardChanges)),
                         const SizedBox(width: 12),
                         FilledButton(onPressed: _save, child: Text(l10n.save)),
                       ],
@@ -206,28 +203,25 @@ class RecipeContentView extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (recipe.image != null)
-                  Builder(builder: (context) {
-                    final filePath = imageStore.pathFor(recipe.image!);
-                    if (filePath == null) return const SizedBox.shrink();
-                    return Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(
-                          File(filePath),
-                          height: 260,
-                          fit: BoxFit.cover,
+                  Builder(
+                    builder: (context) {
+                      final filePath = imageStore.pathFor(recipe.image!);
+                      if (filePath == null) return const SizedBox.shrink();
+                      return Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.file(File(filePath), height: 260, fit: BoxFit.cover),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    },
+                  ),
                 if (recipe.introduction.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   MarkdownView(markdown: recipe.introduction, imageStore: imageStore),
                 ],
                 const SizedBox(height: 16),
                 Text(l10n.ingredients, style: theme.textTheme.titleLarge),
-                if (recipe.ingredients.servings != null &&
-                    recipe.ingredients.servings!.isNotEmpty)
+                if (recipe.ingredients.servings != null && recipe.ingredients.servings!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(

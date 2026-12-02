@@ -208,6 +208,8 @@ class AppDatabase {
     await Directory(p.join(dir, 'images')).create(recursive: true);
     final database = await openDatabase(
       inMemoryDatabasePath,
+      // A separate database per call, so a test can hold two libraries.
+      singleInstance: false,
       version: _version,
       onCreate: _createSchema,
       onOpen: (db) => db.execute('PRAGMA foreign_keys = ON'),

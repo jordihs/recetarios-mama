@@ -204,6 +204,78 @@ class AppLocalizationsEs extends AppLocalizations {
   String get importLibraryDone => 'Biblioteca importada correctamente';
 
   @override
+  String get exportBookFile => 'Exportar libro (.libro)';
+
+  @override
+  String get exportRecipeFile => 'Exportar receta';
+
+  @override
+  String get importBookFile => 'Importar libro';
+
+  @override
+  String get importRecipeFile => 'Importar receta';
+
+  @override
+  String bookFileExported(Object path) {
+    return 'Libro exportado en $path';
+  }
+
+  @override
+  String recipeFileExported(Object path) {
+    return 'Receta exportada en $path';
+  }
+
+  @override
+  String get bookFileImported => 'Libro importado';
+
+  @override
+  String recipeFileImported(Object place) {
+    return 'Receta importada en $place';
+  }
+
+  @override
+  String bookAlreadyThere(Object title) {
+    return 'Ya tienes el libro «$title»';
+  }
+
+  @override
+  String recipeAlreadyThere(Object title) {
+    return 'Ya hay una receta «$title» en este capítulo';
+  }
+
+  @override
+  String get replaceOrKeepBody =>
+      'Puedes reemplazarlo por el importado o conservar ambos.';
+
+  @override
+  String get replace => 'Reemplazar';
+
+  @override
+  String get keepBoth => 'Conservar ambos';
+
+  @override
+  String importRecipeTitle(Object title) {
+    return 'Importar «$title»';
+  }
+
+  @override
+  String get book => 'Libro';
+
+  @override
+  String get chapter => 'Capítulo';
+
+  @override
+  String originalChapter(Object path) {
+    return 'Capítulo original: $path';
+  }
+
+  @override
+  String get willBeCreated => '(se creará)';
+
+  @override
+  String get importAction => 'Importar';
+
+  @override
   String get exportBookPdf => 'Exportar libro a PDF';
 
   @override
