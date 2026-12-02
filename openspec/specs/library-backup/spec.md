@@ -26,7 +26,7 @@ Defines exporting the entire library to a single `.recetarios` file and restorin
 - **THEN** no file is written and no confirmation is shown
 
 ### Requirement: Restore replaces the whole library
-"Importar biblioteca" SHALL warn that the entire current library will be replaced and proceed only on confirmation. A successful restore SHALL make books, chapters, recipes, order and images equivalent to the exported ones and rebuild search.
+"Importar biblioteca" SHALL warn that the entire current library will be replaced and proceed only on confirmation. A successful restore SHALL make books, chapters, recipes, order and images equivalent to the exported ones and rebuild search. While it runs, a spinner with "Importando biblioteca…" SHALL be shown, which the user cannot dismiss, until it succeeds or fails.
 
 #### Scenario: Confirmed restore
 - **WHEN** the user picks a `.recetarios` file and confirms
@@ -35,6 +35,10 @@ Defines exporting the entire library to a single `.recetarios` file and restorin
 #### Scenario: Cancelled restore
 - **WHEN** the user cancels the confirmation
 - **THEN** the existing library is untouched
+
+#### Scenario: Progress while restoring
+- **WHEN** the user confirms a restore
+- **THEN** a spinner with "Importando biblioteca…" shows until the restore ends, and then it closes and the result message is shown (success or error)
 
 ### Requirement: Invalid archives are rejected safely
 An archive without `library.json`, or with a format version other than 2, SHALL be rejected with a Spanish error and the current library left unchanged.

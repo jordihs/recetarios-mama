@@ -42,11 +42,15 @@ Opening a library created by an older version of the app SHALL upgrade its store
 - **THEN** all content is kept and favorites start empty
 
 ### Requirement: Large operations work on Android
-Bulk operations (library restore, search index rebuild) SHALL complete on Android as on desktop.
+Bulk operations (library restore, search index rebuild) SHALL complete on Android as on desktop, including a library archive of at least 150 MB with many images: the app SHALL not close or run out of memory while picking or restoring it.
 
 #### Scenario: Restore on Android
 - **WHEN** a full library is restored on an Android device
 - **THEN** it completes and the restored recipes are searchable
+
+#### Scenario: Restore a large library on Android
+- **WHEN** the user restores a `.recetarios` file of about 150 MB, picked through the Android file picker
+- **THEN** the app stays open, the restore completes, and all books, recipes and images are restored
 
 ### Requirement: Settings
 A settings screen SHALL let the user choose the PDF output folder, defaulting to the user's home folder. The choice SHALL persist across restarts.

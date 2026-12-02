@@ -113,3 +113,10 @@ Importing a book or recipe SHALL work with files picked through Android's docume
 #### Scenario: Pick a recipe from Downloads on Android
 - **WHEN** the user picks a `.receta` file from the Android file picker and imports it
 - **THEN** the recipe is added to the library
+
+### Requirement: Progress while importing a book
+While "Importar libro" reads or adds a `.libro` file, a spinner with "Importando libro…" SHALL be shown, which the user cannot dismiss. It SHALL close before the replace-or-keep question and when the import ends, whether it succeeds or fails.
+
+#### Scenario: Progress while importing a book
+- **WHEN** the user imports a `.libro` file
+- **THEN** a spinner with "Importando libro…" shows while the file is read and while the book is added, and it is gone when the confirmation or error message is shown
