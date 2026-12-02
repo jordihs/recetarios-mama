@@ -11,6 +11,19 @@ import '../helpers/test_database.dart';
 
 // ------------------------------------------------------------------ helpers
 
+/// Writes [bytes] to a temp file and returns its path (restores read files).
+Future<String> _onDisk(List<int> bytes) async {
+  final dir = await Directory.systemTemp.createTemp('restore_test_');
+  addTearDown(() async {
+    try {
+      await dir.delete(recursive: true);
+    } catch (_) {}
+  });
+  final file = File('${dir.path}/biblioteca.recetarios');
+  await file.writeAsBytes(bytes);
+  return file.path;
+}
+
 Uint8List _makeArchive({
   int formatVersion = 2,
   List<Map<String, dynamic>>? books,
@@ -79,7 +92,7 @@ void main() {
 
   group('importReplace', () {
     test('imports an empty library', () async {
-      await fix.archive.importReplace(_makeArchive());
+      await fix.archive.importReplace(await _onDisk(_makeArchive()));
       expect(await fix.repo.listBooks(), isEmpty);
     });
 
@@ -121,7 +134,7 @@ void main() {
         }
       ]);
 
-      await fix.archive.importReplace(bytes);
+      await fix.archive.importReplace(await _onDisk(bytes));
 
       final books = await fix.repo.listBooks();
       expect(books.length, 1);
@@ -138,7 +151,7 @@ void main() {
 
     test('import replaces existing data completely', () async {
       // First import.
-      await fix.archive.importReplace(_makeArchive(books: [
+      await fix.archive.importReplace(await _onDisk(_makeArchive(books: [
         {
           'id': 'b-old',
           'title': 'Libro antiguo',
@@ -148,12 +161,12 @@ void main() {
           'position': 0,
           'chapters': [],
         }
-      ]));
+      ])));
       expect((await fix.repo.listBooks()).map((b) => b.title),
           contains('Libro antiguo'));
 
       // Second import with completely different data.
-      await fix.archive.importReplace(_makeArchive(books: [
+      await fix.archive.importReplace(await _onDisk(_makeArchive(books: [
         {
           'id': 'b-new',
           'title': 'Libro nuevo',
@@ -163,7 +176,7 @@ void main() {
           'position': 0,
           'chapters': [],
         }
-      ]));
+      ])));
 
       final books = await fix.repo.listBooks();
       expect(books.length, 1, reason: 'old book must be gone after replace');
@@ -171,7 +184,7 @@ void main() {
     });
 
     test('import rebuilds FTS so recipes are searchable', () async {
-      await fix.archive.importReplace(_makeArchive(books: [
+      await fix.archive.importReplace(await _onDisk(_makeArchive(books: [
         {
           'id': 'b1',
           'title': 'B',
@@ -206,7 +219,7 @@ void main() {
             }
           ],
         }
-      ]));
+      ])));
 
       final results = await fix.repo.search('caldo');
       expect(results.length, 1);
@@ -218,14 +231,14 @@ void main() {
       final hash = crypto.sha256.convert(imageBytes).toString();
 
       final bytes = _makeArchive(images: {hash: imageBytes});
-      await fix.archive.importReplace(bytes);
+      await fix.archive.importReplace(await _onDisk(bytes));
 
       expect(fix.imageStore.pathFor(hash), isNotNull);
     });
 
     test('corrupt bytes throw archive_invalid', () async {
       expect(
-        () => fix.archive.importReplace(Uint8List.fromList([1, 2, 3, 4])),
+        () async => fix.archive.importReplace(await _onDisk(Uint8List.fromList([1, 2, 3, 4]))),
         throwsA(isA<ArchiveException>()
             .having((e) => e.code, 'code', 'archive_invalid')),
       );
@@ -239,7 +252,7 @@ void main() {
           Uint8List.fromList(ZipEncoder().encode(archive));
 
       expect(
-        () => fix.archive.importReplace(bytes),
+        () async => fix.archive.importReplace(await _onDisk(bytes)),
         throwsA(isA<ArchiveException>()
             .having((e) => e.code, 'code', 'archive_invalid')),
       );
@@ -247,7 +260,7 @@ void main() {
 
     test('format_version 1 throws archive_unsupported_version', () async {
       expect(
-        () => fix.archive.importReplace(_makeArchive(formatVersion: 1)),
+        () async => fix.archive.importReplace(await _onDisk(_makeArchive(formatVersion: 1))),
         throwsA(isA<ArchiveException>().having(
             (e) => e.code, 'code', 'archive_unsupported_version')),
       );
@@ -255,7 +268,7 @@ void main() {
 
     test('format_version 3 throws archive_unsupported_version', () async {
       expect(
-        () => fix.archive.importReplace(_makeArchive(formatVersion: 3)),
+        () async => fix.archive.importReplace(await _onDisk(_makeArchive(formatVersion: 3))),
         throwsA(isA<ArchiveException>().having(
             (e) => e.code, 'code', 'archive_unsupported_version')),
       );
@@ -268,7 +281,7 @@ void main() {
         return;
       }
       final bytes = await file.readAsBytes();
-      await fix.archive.importReplace(bytes);
+      await fix.archive.importReplace(await _onDisk(bytes));
 
       final books = await fix.repo.listBooks();
       expect(books.length, 3,
@@ -302,8 +315,7 @@ void main() {
       // Import the exported file into a fresh database.
       final fix2 = await openTestDatabase();
       try {
-        final exportedBytes = await File(exportPath).readAsBytes();
-        await fix2.archive.importReplace(exportedBytes);
+        await fix2.archive.importReplace(exportPath);
 
         final books = await fix2.repo.listBooks();
         expect(books.length, 1);
@@ -333,8 +345,7 @@ void main() {
 
       final fix2 = await openTestDatabase();
       try {
-        await fix2.archive
-            .importReplace(await File(exportPath).readAsBytes());
+        await fix2.archive.importReplace(exportPath);
         final book = await fix2.repo.getBook(
             (await fix2.repo.listBooks()).first.id);
         expect(book.presentation, '## Capítulo\n\nTexto largo.');

@@ -97,6 +97,12 @@ class _FakePlatform implements PlatformServices {
   @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async => null;
 
+  @override
+  Future<String?> pickFilePath(List<XTypeGroup> types) async => null;
+
+  @override
+  Future<void> deletePickedCopy(String path) async {}
+
   /// Names suggested to the save dialog (which is always cancelled).
   final suggestedNames = <String>[];
 

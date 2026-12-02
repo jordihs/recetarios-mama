@@ -51,7 +51,7 @@ void main() {
     expect(jsonEncode(book), isNot(contains('Flan')), reason: 'only that book');
 
     // Cancel a book import: the library already has "Cocina".
-    h.platform.fileQueue.add(await File(out).readAsBytes());
+    h.platform.pathQueue.add(out);
     await h.openAppBarMenu();
     await h.tapText('Importar libro');
     await h.waitFor(find.text('Ya tienes el libro «Cocina»'));
@@ -83,7 +83,7 @@ void main() {
     await h.repo.deleteRecipe(s.paella);
     await h.repo.createRecipe(s.paellas, {'title': 'Arroz negro'});
     await h.restart();
-    h.platform.fileQueue.add(await File(out).readAsBytes());
+    h.platform.pathQueue.add(out);
     await h.openAppBarMenu();
     await h.tapText('Importar receta');
     await h.waitFor(find.text('Importar «Paella»'));

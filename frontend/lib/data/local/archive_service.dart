@@ -35,10 +35,14 @@ Future<void> addImagesToZip(
 }
 
 /// Adds every image under `images/` in [archive] to the image store.
+/// Entries are read one at a time and released after use, so a large archive
+/// read from a file never sits in memory whole.
 Future<void> ingestZipImages(Archive archive, ImageStore imageStore) async {
   for (final file in archive.files) {
     if (file.isFile && file.name.startsWith('images/')) {
-      await imageStore.ingest(Uint8List.fromList(file.content as List<int>));
+      final bytes = file.readBytes();
+      if (bytes != null) await imageStore.ingest(bytes);
+      file.clear();
     }
   }
 }
@@ -68,15 +72,32 @@ class ArchiveService {
     encoder.closeSync();
   }
 
-  Future<void> importReplace(Uint8List bytes) async {
-    final archive = ZipDecoder().decodeBytes(bytes);
+  /// Replaces the whole library with the `.recetarios` archive at [path].
+  /// The archive is read from the file entry by entry (libraries can be
+  /// 150 MB), never loaded whole.
+  Future<void> importReplace(String path) async {
+    final input = InputFileStream(path);
+    try {
+      final Archive archive;
+      try {
+        archive = ZipDecoder().decodeStream(input);
+      } catch (_) {
+        throw ArchiveException('archive_invalid', 'Archivo dañado');
+      }
+      await _importArchive(archive);
+    } finally {
+      await input.close();
+    }
+  }
 
+  Future<void> _importArchive(Archive archive) async {
     final manifestFile = archive.findFile('library.json');
     if (manifestFile == null) {
       throw ArchiveException('archive_invalid', 'Archivo sin library.json');
     }
     final manifest = jsonDecode(utf8.decode(manifestFile.content as List<int>))
         as Map<String, dynamic>;
+    manifestFile.clear();
     final version = manifest['format_version'] as int? ?? 0;
     if (version != 2) {
       throw ArchiveException(

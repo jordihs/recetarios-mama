@@ -2,6 +2,7 @@
 //   adb push ../database/biblioteca.recetarios /sdcard/Download/
 //   adb push patrol_test/Paella.receta /sdcard/Download/
 //   patrol test -t patrol_test/android_test.dart
+// Only the document-picker tests: add --tags picker.
 // Covers what only fails on Android: the system document picker (content
 // URIs), a full library restore with SQLite on Android, search and PDF
 // generation on the device, and the system save dialog for exports
@@ -27,6 +28,10 @@ class _RecordOpen implements PlatformServices {
   @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) => _real.pickFileBytes(types);
   @override
+  Future<String?> pickFilePath(List<XTypeGroup> types) => _real.pickFilePath(types);
+  @override
+  Future<void> deletePickedCopy(String path) => _real.deletePickedCopy(path);
+  @override
   Future<String?> saveExport(
     String name,
     List<XTypeGroup> types,
@@ -42,7 +47,7 @@ class _RecordOpen implements PlatformServices {
 void main() {
   patrolTest(
       'library-backup: Pick from Downloads on Android + app-platform: Restore on Android',
-      ($) async {
+      tags: ['picker'], ($) async {
     final h = await AppHarness.start($.tester, realPlatform: true);
     final record = _RecordOpen(PlatformServices.instance);
     PlatformServices.instance = record;
@@ -183,7 +188,8 @@ void main() {
     expect(label, matches(RegExp(r'^Documents/Paella( \(\d+\))?\.receta$')));
   });
 
-  patrolTest('book-recipe-exchange: Pick a recipe from Downloads on Android', ($) async {
+  patrolTest('book-recipe-exchange: Pick a recipe from Downloads on Android', tags: ['picker'],
+      ($) async {
     // Needs Paella.receta (from Cocina › Arroces › Paellas) in Downloads; see
     // the README. This library has the book and chapter, built separately.
     final h = await AppHarness.start($.tester, realPlatform: true);

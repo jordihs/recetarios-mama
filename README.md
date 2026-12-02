@@ -53,6 +53,15 @@ chosen document. Without a save dialog it is written straight into Documents
 on Android 7–9), with a numbered name if taken; never the app's private
 folder.
 
+Imports (library, book, recipe) pick through `PlatformServices.pickFilePath`:
+on Android the channel's `openDocument` copies the picked document into the
+app cache a buffer at a time (the `file_selector` plugin would load the whole
+file into memory, too much for a 150 MB library), and the copy is deleted
+afterwards. A library restore reads the ZIP from that file entry by entry
+(`ArchiveService.importReplace(path)`), and image sizes come from the image
+headers, so memory stays near the size of one image. Library and book
+imports show a spinner while they run.
+
 Rich content (book/chapter introductions, recipe introduction and
 preparation) is stored as **markdown** (CommonMark + GFM tables; images as
 `image://<sha256>` URIs). One canonical document feeds screen rendering, the

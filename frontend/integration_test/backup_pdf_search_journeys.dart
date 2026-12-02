@@ -40,7 +40,7 @@ void main() {
     await h.waitFor(find.text('Libro nuevo'));
 
     // Cancelled restore: nothing changes.
-    h.platform.fileQueue.add(await File(out).readAsBytes());
+    h.platform.pathQueue.add(out);
     await h.openAppBarMenu();
     await h.tapText('Importar biblioteca');
     await h.waitFor(find.text('Reemplazar toda la biblioteca'));
@@ -48,7 +48,7 @@ void main() {
     expect(find.text('Libro nuevo'), findsOneWidget);
 
     // Confirmed restore: the library is back to the exported state.
-    h.platform.fileQueue.add(await File(out).readAsBytes());
+    h.platform.pathQueue.add(out);
     await h.openAppBarMenu();
     await h.tapText('Importar biblioteca');
     await h.tapText('Aceptar');

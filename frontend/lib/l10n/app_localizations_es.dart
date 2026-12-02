@@ -204,6 +204,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get importLibraryDone => 'Biblioteca importada correctamente';
 
   @override
+  String get importingLibrary => 'Importando biblioteca…';
+
+  @override
+  String get importingBook => 'Importando libro…';
+
+  @override
   String get exportBookFile => 'Exportar libro (.libro)';
 
   @override

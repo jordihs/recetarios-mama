@@ -2,7 +2,6 @@
 // (openspec/specs/book-recipe-exchange). The data work and the matching
 // against the library are in ItemFileService; these flows pick files and ask
 // the user.
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +15,7 @@ import 'package:recetarios/features/books/book_list_screen.dart';
 import 'package:recetarios/features/chapters/chapter_list_screen.dart';
 import 'package:recetarios/features/recipes/recipe_list_section.dart';
 import 'package:recetarios/features/recipes/recipe_view_screen.dart';
+import 'package:recetarios/features/transfer/import_progress.dart';
 import 'package:recetarios/features/transfer/import_recipe_dialog.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 
@@ -123,15 +123,31 @@ Future<void> exportRecipeFileFlow(
   }
 }
 
-Future<void> importBookFileFlow(BuildContext context, WidgetRef ref) async {
+/// Picks a file of [type] as a local copy (see [PlatformServices.pickFilePath])
+/// and runs [use] on its path, deleting the copy afterwards.
+Future<void> _withPickedFile(XTypeGroup type, Future<void> Function(String path) use) async {
+  final platform = PlatformServices.instance;
+  final path = await platform.pickFilePath([type]);
+  if (path == null) return;
+  try {
+    await use(path);
+  } finally {
+    await platform.deletePickedCopy(path);
+  }
+}
+
+Future<void> importBookFileFlow(BuildContext context, WidgetRef ref) =>
+    _withPickedFile(_bookType, (path) => _importBookFile(context, ref, path));
+
+Future<void> _importBookFile(BuildContext context, WidgetRef ref, String path) async {
+  if (!context.mounted) return;
   final l10n = AppLocalizations.of(context)!;
-  // Picked as bytes, which also works for Android content URIs.
-  final bytes = await PlatformServices.instance.pickFileBytes(const [_bookType]);
-  if (bytes == null || !context.mounted) return;
   final files = ref.read(itemFileServiceProvider);
   try {
-    final file = await files.readBook(bytes);
-    final existing = await files.findBook(file);
+    final (file, existing) = await showImportProgress(context, l10n.importingBook, () async {
+      final file = await files.readBookFile(path);
+      return (file, await files.findBook(file));
+    });
     String? replace;
     if (existing != null) {
       if (!context.mounted) return;
@@ -139,7 +155,12 @@ Future<void> importBookFileFlow(BuildContext context, WidgetRef ref) async {
       if (choice == null) return;
       if (choice) replace = existing;
     }
-    await files.importBook(file, replaceBookId: replace);
+    if (!context.mounted) return;
+    await showImportProgress(
+      context,
+      l10n.importingBook,
+      () => files.importBook(file, replaceBookId: replace),
+    );
     _refreshAfterImport(ref);
     if (context.mounted) _snack(context, l10n.bookFileImported);
   } catch (e) {
@@ -169,19 +190,17 @@ Future<List<ChapterOption>> _chapterOptions(WidgetRef ref, String bookId) async 
   ];
 }
 
-Future<void> importRecipeFileFlow(BuildContext context, WidgetRef ref) async {
-  // Picked as bytes, which also works for Android content URIs.
-  final bytes = await PlatformServices.instance.pickFileBytes(const [_recipeType]);
-  if (bytes == null || !context.mounted) return;
-  await _importRecipeBytes(context, ref, bytes);
-}
+Future<void> importRecipeFileFlow(BuildContext context, WidgetRef ref) =>
+    _withPickedFile(_recipeType, (path) async {
+      if (context.mounted) await _importRecipePath(context, ref, path);
+    });
 
 /// The part of [importRecipeFileFlow] after the file is picked.
-Future<void> _importRecipeBytes(BuildContext context, WidgetRef ref, Uint8List bytes) async {
+Future<void> _importRecipePath(BuildContext context, WidgetRef ref, String path) async {
   final l10n = AppLocalizations.of(context)!;
   final files = ref.read(itemFileServiceProvider);
   try {
-    final file = await files.readRecipe(bytes);
+    final file = await files.readRecipeFile(path);
     final books = await ref.read(repositoryProvider).listBooks();
     final initialBook = await files.findRecipeBook(file);
     if (!context.mounted) return;

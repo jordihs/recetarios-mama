@@ -33,8 +33,13 @@ import java.io.IOException
  * - `saveToDocuments(name, source)`: the no-dialog fallback, straight into the
  *   shared Documents folder (MediaStore on API 29+, the public folder with the
  *   storage permission on API 24-28); error `documents_unwritable` on failure.
+ * - `openDocument()`: the system document picker for imports. Copies the picked
+ *   document, a buffer at a time, into `cacheDir/import/` and returns that
+ *   path, or null if cancelled. Unlike file_selector, it never holds the whole
+ *   file in memory (a 150 MB library would exceed the app's heap).
  */
 class MainActivity : FlutterActivity() {
+    private var pendingOpen: MethodChannel.Result? = null
     private var pendingCreate: MethodChannel.Result? = null
     private var pendingSave: Triple<String, String, MethodChannel.Result>? = null
 
@@ -56,8 +61,46 @@ class MainActivity : FlutterActivity() {
             }
             "saveToDocuments" ->
                 saveToDocuments(call.argument<String>("name")!!, call.argument<String>("source")!!, result)
+            "openDocument" -> openDocument(result)
             else -> result.notImplemented()
         }
+    }
+
+    // ------------------------------------------------------------ import picker
+
+    private fun openDocument(result: MethodChannel.Result) {
+        if (pendingOpen != null) {
+            result.error(ERROR_BUSY, "A document picker is already open", null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            // .recetarios/.libro/.receta have no registered MIME type.
+            type = "*/*"
+        }
+        try {
+            pendingOpen = result
+            startActivityForResult(intent, REQUEST_OPEN)
+        } catch (e: ActivityNotFoundException) {
+            pendingOpen = null
+            result.error(ERROR_NO_DIALOG, e.message, null)
+        }
+    }
+
+    /** Copies [uri] into an emptied `cacheDir/import/` and returns the copy's path. */
+    private fun copyToCache(uri: Uri): String {
+        val dir = File(cacheDir, "import")
+        dir.deleteRecursively()
+        if (!dir.mkdirs()) throw IOException("Cannot create $dir")
+        var display: String? = null
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) display = c.getString(0)
+        }
+        val name = (display ?: "import").replace('/', '_')
+        val target = File(dir, name)
+        val input = contentResolver.openInputStream(uri) ?: throw IOException("Cannot open $uri")
+        input.use { i -> target.outputStream().use { o -> i.copyTo(o, COPY_BUFFER) } }
+        return target.path
     }
 
     // ---------------------------------------------------------------- save dialog
@@ -91,6 +134,17 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_OPEN) {
+            val result = pendingOpen ?: return
+            pendingOpen = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) {
+                result.success(null)
+            } else {
+                inBackground(result, ERROR_IO) { copyToCache(uri) }
+            }
+            return
+        }
         if (requestCode == REQUEST_CREATE) {
             val result = pendingCreate
             pendingCreate = null
@@ -226,6 +280,8 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "recetarios/export"
         private const val REQUEST_CREATE = 0x7265
         private const val REQUEST_PERMISSION = 0x7266
+        private const val REQUEST_OPEN = 0x7267
+        private const val COPY_BUFFER = 64 * 1024
         private const val MIME_BINARY = "application/octet-stream"
         private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
         private const val ERROR_NO_DIALOG = "no_dialog"

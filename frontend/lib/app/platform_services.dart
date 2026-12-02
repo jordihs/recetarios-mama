@@ -23,6 +23,17 @@ abstract class PlatformServices {
   /// cancelled. Returning bytes (not a path) also covers Android content URIs.
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types);
 
+  /// Lets the user pick one file of [types] to import; returns the path of a
+  /// readable local file, or null if cancelled. Unlike [pickFileBytes] it never
+  /// loads the file into memory (libraries can be 150 MB). On Android the path
+  /// is a temporary copy in the app cache; delete it with [deletePickedCopy]
+  /// when done.
+  Future<String?> pickFilePath(List<XTypeGroup> types);
+
+  /// Deletes [path] if it is a temporary copy made by [pickFilePath]; real
+  /// files picked on desktop are left alone.
+  Future<void> deletePickedCopy(String path);
+
   /// Saves an export (library, book or recipe) named [suggestedName] where the
   /// user chooses: a save dialog on desktop, the system save dialog opening in
   /// Documents on Android (straight into Documents if there is none — never a
@@ -69,6 +80,11 @@ class AndroidExportSaver {
   /// the real "straight into Documents" path.
   @visibleForTesting
   static bool simulateNoDialog = false;
+
+  /// The system document picker for imports: the picked document is copied,
+  /// a buffer at a time, into the app cache; returns that copy's path, or
+  /// null if cancelled.
+  Future<String?> openDocument() => channel.invokeMethod<String>('openDocument');
 
   Future<String?> save(String name, Future<void> Function(String path) write) async {
     String? uri;
@@ -125,6 +141,19 @@ class _OsPlatformServices implements PlatformServices {
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async {
     final file = await openFile(acceptedTypeGroups: types);
     return file?.readAsBytes();
+  }
+
+  @override
+  Future<String?> pickFilePath(List<XTypeGroup> types) async {
+    if (Platform.isAndroid) return _android.openDocument();
+    return (await openFile(acceptedTypeGroups: types))?.path;
+  }
+
+  @override
+  Future<void> deletePickedCopy(String path) async {
+    if (!Platform.isAndroid) return;
+    final f = File(path);
+    if (f.existsSync()) await f.delete();
   }
 
   @override

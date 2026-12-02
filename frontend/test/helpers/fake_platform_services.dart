@@ -10,6 +10,7 @@ import 'package:recetarios/app/platform_services.dart';
 /// instead of launching anything.
 class FakePlatformServices implements PlatformServices {
   final List<Uint8List?> fileQueue = [];
+  final List<String?> pathQueue = [];
   final List<String?> exportPathQueue = [];
   final List<String?> directoryQueue = [];
   final List<String> openedPaths = [];
@@ -24,6 +25,16 @@ class FakePlatformServices implements PlatformServices {
   @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async =>
       fileQueue.isEmpty ? null : fileQueue.removeAt(0);
+
+  @override
+  Future<String?> pickFilePath(List<XTypeGroup> types) async =>
+      pathQueue.isEmpty ? null : pathQueue.removeAt(0);
+
+  /// Paths the app asked to delete after an import.
+  final List<String> deletedCopies = [];
+
+  @override
+  Future<void> deletePickedCopy(String path) async => deletedCopies.add(path);
 
   /// File names the app suggested to the save dialog, in order.
   final List<String> suggestedNames = [];

@@ -107,4 +107,15 @@ void main() {
     expect(calls.map((c) => c.method), ['createDocument', 'saveToDocuments']);
     expect(leftovers(), isEmpty);
   });
+
+  test('openDocument returns the path of the cached copy', () async {
+    replies['openDocument'] = (_) => '/data/cache/import/biblioteca.recetarios';
+    expect(await saver.openDocument(), '/data/cache/import/biblioteca.recetarios');
+    expect(calls.single.method, 'openDocument');
+  });
+
+  test('openDocument returns null when the picker is cancelled', () async {
+    replies['openDocument'] = (_) => null;
+    expect(await saver.openDocument(), isNull);
+  });
 }

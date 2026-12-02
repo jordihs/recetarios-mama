@@ -115,7 +115,7 @@ void main() {
 
       final out = p.join(fix.db.dataDir, 'backup.recetarios');
       await fix.archive.export(out);
-      await fix.archive.importReplace(await File(out).readAsBytes());
+      await fix.archive.importReplace(out);
 
       expect(await fix.repo.listFavoriteRecipes(), isEmpty);
       expect(await fix.repo.listFavoriteChapters(), isEmpty);

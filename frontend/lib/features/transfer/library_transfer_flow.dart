@@ -6,6 +6,7 @@ import 'package:recetarios/app/platform_services.dart';
 import 'package:recetarios/app/providers.dart';
 import 'package:recetarios/data/local/archive_service.dart';
 import 'package:recetarios/features/books/book_list_screen.dart';
+import 'package:recetarios/features/transfer/import_progress.dart';
 import 'package:recetarios/l10n/app_localizations.dart';
 
 const _archiveTypeGroup =
@@ -41,10 +42,20 @@ Future<void> exportLibraryFlow(BuildContext context, WidgetRef ref) async {
 }
 
 Future<void> importLibraryFlow(BuildContext context, WidgetRef ref) async {
+  // Picked as a local file (an app-cache copy on Android), never loaded
+  // whole into memory: libraries can be 150 MB.
+  final platform = PlatformServices.instance;
+  final path = await platform.pickFilePath(const [_archiveTypeGroup]);
+  if (path == null) return;
+  try {
+    if (context.mounted) await _confirmAndRestore(context, ref, path);
+  } finally {
+    await platform.deletePickedCopy(path);
+  }
+}
+
+Future<void> _confirmAndRestore(BuildContext context, WidgetRef ref, String path) async {
   final l10n = AppLocalizations.of(context)!;
-  // Picked as bytes, which also works for Android content URIs.
-  final bytes = await PlatformServices.instance.pickFileBytes(const [_archiveTypeGroup]);
-  if (bytes == null || !context.mounted) return;
 
   final confirmed = await showDialog<bool>(
     context: context,
@@ -66,7 +77,11 @@ Future<void> importLibraryFlow(BuildContext context, WidgetRef ref) async {
   if (confirmed != true || !context.mounted) return;
 
   try {
-    await ref.read(archiveServiceProvider).importReplace(bytes);
+    await showImportProgress(
+      context,
+      l10n.importingLibrary,
+      () => ref.read(archiveServiceProvider).importReplace(path),
+    );
     ref.invalidate(bookListProvider);
     if (context.mounted) {
       ScaffoldMessenger.of(context)

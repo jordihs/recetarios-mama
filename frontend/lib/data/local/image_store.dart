@@ -44,12 +44,14 @@ class ImageStore {
     final ext = _detectExt(bytes);
     final filePath = p.join(_imagesDir, '$hash.$ext');
 
+    // Size from the header only: decoding the pixels of every image of a
+    // large library (a 12 MP photo is ~48 MB decoded) exhausts memory.
     int? width, height;
     try {
-      final decoded = img.decodeImage(bytes);
-      if (decoded != null) {
-        width = decoded.width;
-        height = decoded.height;
+      final info = img.findDecoderForData(bytes)?.startDecode(bytes);
+      if (info != null && info.width > 0 && info.height > 0) {
+        width = info.width;
+        height = info.height;
       }
     } catch (_) {}
 

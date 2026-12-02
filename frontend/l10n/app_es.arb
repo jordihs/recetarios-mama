@@ -66,6 +66,8 @@
   "exportLibraryDone": "Biblioteca exportada en {path}",
   "@exportLibraryDone": { "placeholders": { "path": {} } },
   "importLibraryDone": "Biblioteca importada correctamente",
+  "importingLibrary": "Importando biblioteca…",
+  "importingBook": "Importando libro…",
   "exportBookFile": "Exportar libro (.libro)",
   "exportRecipeFile": "Exportar receta",
   "importBookFile": "Importar libro",

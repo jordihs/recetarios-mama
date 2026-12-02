@@ -7,8 +7,9 @@
 // validate the file, find what it matches in the library (so the screens can
 // ask the user), then import, writing everything in one transaction.
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:archive/archive_io.dart' hide ArchiveException;
 import 'package:sqflite/sqflite.dart';
 
@@ -23,6 +24,10 @@ const _formatVersion = 1;
 /// A validated `.libro` file.
 class BookFile {
   BookFile._(this.book, this._archive);
+
+  /// A book file with no images, for widget tests with a fake service.
+  @visibleForTesting
+  BookFile.forTest(this.book) : _archive = Archive();
   final Map<String, dynamic> book;
   final Archive _archive;
   String get id => book['id'] as String? ?? '';
@@ -112,6 +117,13 @@ class ItemFileService {
   }
 
   // ---------------------------------------------------------------- reading
+
+  /// [readBook] on the file at [path] (as picked for import).
+  Future<BookFile> readBookFile(String path) async => readBook(await File(path).readAsBytes());
+
+  /// [readRecipe] on the file at [path] (as picked for import).
+  Future<RecipeFile> readRecipeFile(String path) async =>
+      readRecipe(await File(path).readAsBytes());
 
   /// Parses and validates a `.libro` file; throws [ArchiveException] with a
   /// Spanish message otherwise. Writes nothing.

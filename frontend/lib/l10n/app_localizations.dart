@@ -454,6 +454,18 @@ abstract class AppLocalizations {
   /// **'Biblioteca importada correctamente'**
   String get importLibraryDone;
 
+  /// No description provided for @importingLibrary.
+  ///
+  /// In es, this message translates to:
+  /// **'Importando biblioteca…'**
+  String get importingLibrary;
+
+  /// No description provided for @importingBook.
+  ///
+  /// In es, this message translates to:
+  /// **'Importando libro…'**
+  String get importingBook;
+
   /// No description provided for @exportBookFile.
   ///
   /// In es, this message translates to:
