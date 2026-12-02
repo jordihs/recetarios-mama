@@ -115,25 +115,36 @@ class _RecipeViewScreenState extends ConsumerState<RecipeViewScreen> {
             if (!_editing && recipe.hasValue) ...[
               FavoriteToggle(id: widget.recipeId, kind: FavoriteKind.recipe),
               IconButton(
-                tooltip: l10n.print,
-                icon: const Icon(Icons.print),
-                onPressed: () => printRecipeFlow(context, ref, widget.recipeId),
-              ),
-              IconButton(
-                tooltip: l10n.exportRecipeFile,
-                icon: const Icon(Icons.ios_share),
-                onPressed: () =>
-                    exportRecipeFileFlow(context, ref, widget.recipeId, recipe.value!.title),
-              ),
-              IconButton(
                 tooltip: l10n.edit,
                 icon: const Icon(Icons.edit),
                 onPressed: () => _startEditing(recipe.value!),
               ),
-              IconButton(
-                tooltip: l10n.deleteRecipe,
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => confirmAndDeleteRecipe(context, ref, recipe.value!),
+              // The occasional actions sit in a menu, leaving the title room
+              // on phones (openspec/specs/library-browsing, "Recipe page actions").
+              MenuAnchor(
+                builder: (context, controller, _) => IconButton(
+                  tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                  icon: const Icon(Icons.more_vert),
+                  onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                ),
+                menuChildren: [
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.print),
+                    onPressed: () => printRecipeFlow(context, ref, widget.recipeId),
+                    child: Text(l10n.print),
+                  ),
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.ios_share),
+                    onPressed: () =>
+                        exportRecipeFileFlow(context, ref, widget.recipeId, recipe.value!.title),
+                    child: Text(l10n.exportRecipeFile),
+                  ),
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.delete_outline),
+                    onPressed: () => confirmAndDeleteRecipe(context, ref, recipe.value!),
+                    child: Text(l10n.deleteRecipe),
+                  ),
+                ],
               ),
             ],
           ],

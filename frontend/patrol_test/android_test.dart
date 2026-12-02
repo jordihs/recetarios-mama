@@ -77,7 +77,8 @@ void main() {
     await h.tapText('Tortilla al estilo de Bayona');
 
     // A recipe PDF is generated on the device.
-    await h.tapTooltip('Imprimir');
+    await h.openAppBarMenu();
+    await h.tapText('Imprimir');
     await h.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Imprimir')));
     await h.waitFor(find.textContaining('PDF guardado en'), timeout: const Duration(seconds: 30));
     expect(record.opened, hasLength(1));
@@ -182,7 +183,8 @@ void main() {
     await h.tapText('Cocina');
     await h.tapText('Arroces');
     await h.tapText('Paella');
-    await _startExport(h, find.byTooltip('Exportar receta'));
+    await h.openAppBarMenu();
+    await _startExport(h, find.text('Exportar receta'));
     await _acceptSaveDialog($);
     final label = await _shownLabel(h, 'Receta exportada en ');
     expect(label, matches(RegExp(r'^Documents/Paella( \(\d+\))?\.receta$')));

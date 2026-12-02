@@ -96,4 +96,79 @@ void main() {
     expect(find.textContaining('2 huevos'), findsOneWidget);
     expect(find.text('Una nota'), findsOneWidget);
   });
+
+  group('library-browsing: Recipe page actions', () {
+    Future<void> openRecipe(WidgetTester tester, {String title = 'Tortilla'}) async {
+      final recipe = Recipe(
+        id: 'r1',
+        title: title,
+        introduction: '',
+        ingredients: IngredientsList(groups: []),
+        preparation: '',
+      );
+      final imageStore = await testImageStore();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          imageStoreProvider.overrideWithValue(imageStore),
+          favoriteRecipeIdsProvider.overrideWith((ref) async => <String>{}),
+          recipeDetailProvider.overrideWith((ref, id) async => recipe),
+        ],
+        child: const MaterialApp(
+          locale: Locale('es'),
+          supportedLocales: [Locale('es')],
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: RecipeViewScreen(recipeId: 'r1'),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    Finder inBar(Finder f) => find.descendant(of: find.byType(AppBar), matching: f);
+
+    testWidgets('library-browsing: Actions on the recipe page', (tester) async {
+      await openRecipe(tester);
+      expect(inBar(find.byTooltip('Añadir a favoritos')), findsOneWidget);
+      expect(inBar(find.byTooltip('Editar')), findsOneWidget);
+      expect(inBar(find.byTooltip('Mostrar menú')), findsOneWidget);
+      for (final gone in ['Imprimir', 'Exportar receta', 'Eliminar receta']) {
+        expect(find.byTooltip(gone), findsNothing, reason: gone);
+      }
+
+      // While editing, none of the actions.
+      await tester.tap(inBar(find.byTooltip('Editar')));
+      await tester.pumpAndSettle();
+      expect(inBar(find.byTooltip('Mostrar menú')), findsNothing);
+      expect(inBar(find.byTooltip('Editar')), findsNothing);
+    });
+
+    testWidgets('library-browsing: Actions from the menu', (tester) async {
+      await openRecipe(tester);
+      await tester.tap(inBar(find.byTooltip('Mostrar menú')));
+      await tester.pumpAndSettle();
+      expect(find.text('Imprimir'), findsOneWidget);
+      expect(find.text('Exportar receta'), findsOneWidget);
+      await tester.tap(find.text('Eliminar receta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Se eliminará la receta «Tortilla». ¿Continuar?'), findsOneWidget);
+    });
+
+    testWidgets('library-browsing: Longer title on a phone', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openRecipe(tester, title: 'Tortilla de patatas con cebolla');
+
+      // The title gets the bar minus three 48 px buttons and the bar's 16 px
+      // side paddings: 184 px, room for "Tortilla de" (~120 px in the app's
+      // font; the test font draws every letter as a full square, so the text
+      // itself can't be measured here). With five buttons it was 88 px.
+      final title = find.text('Tortilla de patatas con cebolla');
+      expect(tester.getSize(title).width, greaterThanOrEqualTo(360 - 3 * 48 - 2 * 16));
+    });
+  });
 }

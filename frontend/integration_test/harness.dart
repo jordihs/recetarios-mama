@@ -145,7 +145,8 @@ class AppHarness {
   Future<void> tapText(String text) => tap(find.text(text));
   Future<void> tapTooltip(String tooltip) => tap(find.byTooltip(tooltip));
 
-  /// Opens the home screen's overflow (⋮) menu.
+  /// Opens the overflow (⋮) menu of the current screen's app bar (home or
+  /// recipe page).
   Future<void> openAppBarMenu() =>
       tap(find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.more_vert)));
 

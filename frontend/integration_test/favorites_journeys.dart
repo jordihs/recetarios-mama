@@ -145,7 +145,8 @@ void main() {
     await h.tapText('Libro');
     await h.tapText('Cap');
     await h.tapText('Tortilla');
-    await h.tapTooltip('Eliminar receta');
+    await h.openAppBarMenu();
+    await h.tapText('Eliminar receta');
     await h.tapText('Eliminar');
     await h.back();
     await h.back();

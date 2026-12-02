@@ -77,14 +77,16 @@ void main() {
     await h.tapText('Tortilla de patatas');
 
     // Cancel: no file is written.
-    await h.tapTooltip('Imprimir');
+    await h.openAppBarMenu();
+    await h.tapText('Imprimir');
     await h.waitFor(find.text('Imprimir receta'));
     await h.tapText('Cancelar');
     expect(Directory(pdfDir).listSync(), isEmpty);
     expect(h.platform.openedPaths, isEmpty);
 
     // Print: saved in the chosen folder and handed to the OS to open.
-    await h.tapTooltip('Imprimir');
+    await h.openAppBarMenu();
+    await h.tapText('Imprimir');
     await h.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Imprimir')));
     await h.waitFor(find.textContaining('PDF guardado en'));
     final recipePdf = p.join(pdfDir, 'Tortilla de patatas.pdf');

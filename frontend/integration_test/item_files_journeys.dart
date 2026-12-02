@@ -71,7 +71,8 @@ void main() {
     await h.tapText('Arroces');
     await h.tapText('Paellas');
     await h.tapText('Paella');
-    await h.tapTooltip('Exportar receta');
+    await h.openAppBarMenu();
+    await h.tapText('Exportar receta');
     await h.waitFor(find.textContaining('Receta exportada en'));
     expect(h.platform.suggestedNames.last, 'Paella.receta');
     final recipe = manifest(out, 'receta.json');
