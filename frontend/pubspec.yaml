@@ -2,7 +2,7 @@ name: recetarios
 description: "Recipe books manager: books, chapters and recipes with PDF export."
 publish_to: 'none'
 
-version: 1.5.0+1
+version: 1.6.0+3
 
 environment:
   sdk: ^3.12.1
