@@ -123,9 +123,16 @@ jobs:
 
       - name: Check the APK's signing key
         run: |
+          set -o pipefail
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
-          actual=$("$apksigner" verify --print-certs frontend/build/app/outputs/flutter-apk/app-release.apk \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Using $apksigner"
+          # Show the full output, so a failure explains itself in the log.
+          "$apksigner" verify --print-certs frontend/build/app/outputs/flutter-apk/app-release.apk \
+            | tee "$RUNNER_TEMP/certs.txt"
+          # The line's prefix varies between build-tools versions
+          # ("Signer #1 certificate ...", "Signer (minSdkVersion=...) certificate ...").
+          actual=$(grep -i 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | head -n 1 \
+            | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
           expected=$(tr -d ': \r\n' < frontend/android/release-cert-sha256.txt | tr 'A-F' 'a-f')
           if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
             echo "::error::APK signed with the wrong key: got '$actual', expected '$expected'"
