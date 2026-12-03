@@ -1,7 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Release signing key (README: "Android signing"). key.properties is
+// git-ignored; on CI the Release workflow writes it from repository secrets.
+// Every release APK must carry this one key, or Android refuses to install it
+// as an update ("the app was not installed").
+val keyPropertiesFile = rootProject.file("key.properties")
+val hasReleaseKey = keyPropertiesFile.exists()
+val keyProperties = Properties().apply {
+    if (hasReleaseKey) keyPropertiesFile.inputStream().use { load(it) }
 }
 
 android {
@@ -35,11 +47,35 @@ android {
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Using debug signing — acceptable for sideloading; add a keystore config here
-            // when Play Store distribution is needed.
-            signingConfig = signingConfigs.getByName("debug")
+            // Never fall back to the debug key: it differs per machine.
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+// Without the key, fail release packaging when it runs (not at configuration
+// time, which would also break debug builds and the emulator tests).
+if (!hasReleaseKey) {
+    tasks.configureEach {
+        if (name in listOf("packageRelease", "assembleRelease", "bundleRelease")) {
+            doFirst {
+                throw GradleException(
+                    "Falta la clave de firma de Android: crea frontend/android/key.properties (ver README)",
+                )
+            }
         }
     }
 }

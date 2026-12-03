@@ -94,9 +94,44 @@ jobs:
         working-directory: frontend
         run: flutter test --concurrency=1
 
+      # Every release APK must carry the one release key, or phones refuse it
+      # as an update. The key comes from repository secrets (README).
+      - name: Android signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Missing secret ANDROID_KEYSTORE_BASE64 (see README, Android signing)"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          # .properties treats backslashes as escapes: escape them in values.
+          esc() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$(esc "$KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(esc "$KEY_ALIAS")"
+            echo "keyPassword=$(esc "$KEY_PASSWORD")"
+          } > frontend/android/key.properties
+
       - name: Build Android APK
         working-directory: frontend
         run: flutter build apk --release
+
+      - name: Check the APK's signing key
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)apksigner
+          actual=$("$apksigner" verify --print-certs frontend/build/app/outputs/flutter-apk/app-release.apk \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          expected=$(tr -d ': \r\n' < frontend/android/release-cert-sha256.txt | tr 'A-F' 'a-f')
+          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+            echo "::error::APK signed with the wrong key: got '$actual', expected '$expected'"
+            exit 1
+          fi
+          echo "APK signed with the release key ($actual)"
 
       - name: Rename APK
         run: |

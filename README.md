@@ -147,8 +147,38 @@ cd frontend; flutter build apk --release   # → build\app\outputs\flutter-apk\
 
 Windows needs Visual Studio with the C++ desktop workload and Developer Mode
 enabled (plugin symlinks). Android needs the Android SDK; the NDK and build
-tools are downloaded by Gradle on first build. Release APKs are currently
-signed with the debug key (fine for sideloading).
+tools are downloaded by Gradle on first build.
+
+### Android signing
+
+Every release APK, local or from the Release workflow, is signed with one
+release key. Android installs an update only if it carries the same key as the
+installed app; otherwise it says "the app was not installed".
+
+- **The key** is `recetarios-release.jks`, kept outside the repository. It was
+  made once with
+  `keytool -genkeypair -v -keystore <path>\recetarios-release.jks -keyalg RSA -keysize 4096 -validity 36500 -alias recetarios`.
+  Keep a backup of the file and its passwords outside this PC.
+- **Locally**, `frontend/android/key.properties` (git-ignored, never commit it)
+  points to it:
+  ```properties
+  storeFile=C:/path/to/recetarios-release.jks
+  storePassword=...
+  keyAlias=recetarios
+  keyPassword=...
+  ```
+  Without this file a release build fails with "Falta la clave de firma de
+  Android"; debug builds and the emulator tests don't need it.
+- **On GitHub**, the Release workflow writes that file from four repository
+  secrets: `ANDROID_KEYSTORE_BASE64` (the key file, from
+  `[Convert]::ToBase64String([IO.File]::ReadAllBytes('<path>'))`),
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+- **The check:** `frontend/android/release-cert-sha256.txt` holds the key's
+  certificate SHA-256 (public; anyone can read it from an APK). The Release
+  workflow refuses to publish an APK signed with any other key.
+- **If the key is lost**, a new one works, but every phone has to uninstall
+  the app once more: export the library first and import it afterwards. The
+  same applies once when moving from the old debug-signed APKs to this key.
 
 Flutter is pinned at **3.44.1** locally, in CI and in the Release workflow;
 upgrade it deliberately, as its own change. The Android build uses Gradle
@@ -163,7 +193,9 @@ CI (`.github/workflows/ci.yml`) runs analyze + tests on `main` and `NNN-*`
 branches; the Android suite is retried once, because the test orchestrator
 occasionally loses a test. Pushing a `v*` tag (or running the Release
 workflow manually) builds the Windows installer and the Android APK and
-publishes a GitHub release.
+publishes a GitHub release. Before each release, raise the version in
+`frontend/pubspec.yaml`, including the `+N` build number (Android's version
+code): Android refuses an update with a lower one.
 
 ## Data
 
