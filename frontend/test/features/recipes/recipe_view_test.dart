@@ -77,6 +77,49 @@ void main() {
     expect(find.text('Con cebolla'), findsOneWidget);
   });
 
+  final twoRecipes = [
+    ItemSummary(id: 'r1', title: 'Tortilla', description: 'Con cebolla'),
+    ItemSummary(id: 'r2', title: 'Gazpacho', description: 'Frío'),
+  ];
+
+  Future<void> pumpHeaderAt(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(await _app(
+      const RecipeListSection(bookId: 'b', chapterId: 'c'),
+      recipes: twoRecipes,
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('library-browsing: Header on a phone', (tester) async {
+    await pumpHeaderAt(tester, const Size(360, 800));
+
+    expect(tester.takeException(), isNull);
+    for (final finder in [
+      find.text('Recetas'),
+      find.text('Añadir receta'),
+      find.byType(Switch),
+      find.text('Solo títulos'),
+    ]) {
+      expect(finder, findsOneWidget);
+      final rect = tester.getRect(finder);
+      expect(rect.left, greaterThanOrEqualTo(0), reason: '$finder');
+      expect(rect.right, lessThanOrEqualTo(360), reason: '$finder');
+    }
+  });
+
+  testWidgets('library-browsing: Header on a wide screen', (tester) async {
+    await pumpHeaderAt(tester, const Size(1280, 800));
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getCenter(find.byType(Switch)).dy,
+        moreOrLessEquals(tester.getCenter(find.text('Recetas')).dy, epsilon: 1));
+    expect(tester.getCenter(find.text('Añadir receta')).dy,
+        moreOrLessEquals(tester.getCenter(find.text('Recetas')).dy, epsilon: 1));
+  });
+
   testWidgets('recipe view shows introduction, then ingredients, then preparation',
       (tester) async {
     await tester.pumpWidget(await _app(

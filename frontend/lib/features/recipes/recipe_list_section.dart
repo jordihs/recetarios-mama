@@ -48,33 +48,48 @@ class RecipeListSection extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Row(
+            // Wraps instead of overflowing on a phone (library-browsing: "Recipe
+            // list modes"): on a wide screen both groups share one line with the
+            // switch on the right; when they don't fit, the switch group moves to
+            // a second line, and the title and button wrap too if needed.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
               children: [
-                Text(l10n.recipes, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(width: 12),
-                ActionChip(
-                  avatar: const Icon(Icons.add, size: 18),
-                  label: Text(l10n.addRecipe),
-                  onPressed: () =>
-                      createRecipeFlow(context, ref, bookId: bookId, chapterId: chapterId),
-                ),
-                const Spacer(),
-                if (items.isNotEmpty)
-                  Tooltip(
-                    message: titlesOnly ? l10n.detailedView : l10n.titlesOnly,
-                    child: Semantics(
-                      label: titlesOnly ? l10n.detailedView : l10n.titlesOnly,
-                      child: Switch(
-                        value: titlesOnly,
-                        onChanged: (value) =>
-                            ref.read(titlesOnlyProvider(chapterId).notifier).state = value,
-                      ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    Text(l10n.recipes, style: Theme.of(context).textTheme.titleMedium),
+                    ActionChip(
+                      avatar: const Icon(Icons.add, size: 18),
+                      label: Text(l10n.addRecipe),
+                      onPressed: () =>
+                          createRecipeFlow(context, ref, bookId: bookId, chapterId: chapterId),
                     ),
-                  ),
+                  ],
+                ),
                 if (items.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(l10n.titlesOnly),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Tooltip(
+                        message: titlesOnly ? l10n.detailedView : l10n.titlesOnly,
+                        child: Semantics(
+                          label: titlesOnly ? l10n.detailedView : l10n.titlesOnly,
+                          child: Switch(
+                            value: titlesOnly,
+                            onChanged: (value) =>
+                                ref.read(titlesOnlyProvider(chapterId).notifier).state = value,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(l10n.titlesOnly),
+                      ),
+                    ],
                   ),
               ],
             ),
