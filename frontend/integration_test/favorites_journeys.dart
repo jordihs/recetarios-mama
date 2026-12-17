@@ -148,6 +148,9 @@ void main() {
     await h.openAppBarMenu();
     await h.tapText('Eliminar receta');
     await h.tapText('Eliminar');
+    // Deleting closes the recipe page by itself and refreshes the chapter's
+    // list; pressing Back before that would close it twice over.
+    await h.waitGone(find.text('Tortilla'));
     await h.back();
     await h.back();
     await h.tapText('Favoritos');

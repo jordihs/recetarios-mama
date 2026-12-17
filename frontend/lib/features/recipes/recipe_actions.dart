@@ -77,6 +77,9 @@ Future<void> confirmAndDeleteRecipe(
   Recipe recipe,
 ) async {
   final l10n = AppLocalizations.of(context)!;
+  // The page can close while the delete runs (Back pressed right after
+  // confirming); the container outlives it, a widget's ref does not.
+  final container = ProviderScope.containerOf(context, listen: false);
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -95,8 +98,8 @@ Future<void> confirmAndDeleteRecipe(
     ),
   );
   if (confirmed == true) {
-    await ref.read(recipesRepositoryProvider).delete(recipe.id);
-    ref.invalidate(recipeListProvider);
+    await container.read(recipesRepositoryProvider).delete(recipe.id);
+    container.invalidate(recipeListProvider);
     if (context.mounted && context.canPop()) context.pop();
   }
 }
