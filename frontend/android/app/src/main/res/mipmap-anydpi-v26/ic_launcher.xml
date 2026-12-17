@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive launcher icon (Android 8+): the launcher crops these layers to
+     its own shape, so the round logo fills the icon instead of being shrunk
+     inside a white plate. The foreground is assets/icon/app_icon.png scaled
+     to 78 of 108 dp, which puts its brown ring just outside the visible mask. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>
