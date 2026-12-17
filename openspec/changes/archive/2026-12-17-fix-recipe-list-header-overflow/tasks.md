@@ -17,4 +17,4 @@
   - `flutter analyze`;
   - `flutter test --concurrency=1`;
   - `flutter test integration_test -d windows`, because a screen changes.
-- [ ] 3.3 Android/Patrol: `book-recipe-exchange: Export a recipe on Android` is checked by the CI run after the commit is pushed, not on the local emulator. manual-only: confirm that CI job passes once the owner asks to push.
+- [x] 3.3 Android/Patrol: `book-recipe-exchange: Export a recipe on Android` is checked by the CI run after the commit is pushed, not on the local emulator. manual-only: confirm that CI job passes once the owner asks to push. Passed in CI run 50131478922 (2026-12-17).
