@@ -210,6 +210,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get importingBook => 'Importando libro…';
 
   @override
+  String get openingFile => 'Abriendo archivo…';
+
+  @override
+  String get fileNotRecognised => 'El archivo no es de Recetarios de Mamá.';
+
+  @override
   String get exportBookFile => 'Exportar libro (.libro)';
 
   @override

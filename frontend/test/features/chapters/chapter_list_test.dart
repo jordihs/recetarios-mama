@@ -95,6 +95,15 @@ class _FakePlatform implements PlatformServices {
   Future<void> openInOs(String path) async => opened.add(path);
 
   @override
+  Stream<void> get openedFiles => const Stream.empty();
+
+  @override
+  Future<List<String>> takeOpenedFiles() async => const [];
+
+  @override
+  Future<String> localCopyOfOpened(String item) async => item;
+
+  @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async => null;
 
   @override

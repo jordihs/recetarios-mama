@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:recetarios/features/books/book_form_screen.dart';
@@ -23,8 +24,9 @@ import 'package:recetarios/features/settings/settings_screen.dart';
 /// favorites-specific alias), so back-navigation resolves to the Favorites
 /// screen for free via go_router's push stack (spec 005 research.md R1) —
 /// no custom navigation override is needed.
-GoRouter buildRouter() {
+GoRouter buildRouter({GlobalKey<NavigatorState>? navigatorKey}) {
   return GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: '/books',
     routes: [
       GoRoute(path: '/books', builder: (context, state) => const BookListScreen()),

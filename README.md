@@ -62,6 +62,31 @@ afterwards. A library restore reads the ZIP from that file entry by entry
 headers, so memory stays near the size of one image. Library and book
 imports show a spinner while they run.
 
+**Opening app files from the system.** A `.recetarios`, `.libro` or
+`.receta` file opened outside the app is imported like a picked one: the app
+reads its ZIP directory to see what it is (`detectFileKind`, by content,
+not name) and runs that kind's import with its usual questions
+(`OpenedFilesHandler`, around the router). The native side queues the files
+on the `recetarios/open` channel (`pending` signal, `take`, and `copy` on
+Android).
+
+- **Windows:**
+  - The installer registers the three extensions with the app's icon and a
+    Spanish description, and uninstalling removes them. If the user once
+    chose another program for one of them, Windows keeps that choice.
+  - Release builds run as a single window: a second launch hands its file
+    to the open window (`WM_COPYDATA`) and quits. Debug builds skip this, so
+    development and test runs work while the installed app is open.
+- **Android:**
+  - The app is offered under "Open with" for files of any type. Each file
+    manager and mail app reports these files differently (Files by Google
+    doesn't call them generic binary or ZIP), so a narrower filter misses
+    some. The app reads the file to see what it is; any other file gets
+    "El archivo no es de Recetarios de Mamá." and nothing changes.
+  - Android can't give these files an icon or tie their extension to the
+    app.
+  - The activity is `singleTask`, so a hand-over reaches the running app.
+
 Rich content (book/chapter introductions, recipe introduction and
 preparation) is stored as **markdown** (CommonMark + GFM tables; images as
 `image://<sha256>` URIs). One canonical document feeds screen rendering, the

@@ -11,7 +11,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -25,9 +25,36 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- The app has no deep links. Without this, Flutter passes the
+                 content:// URI of a file opened from another app to the router
+                 as a page address, which shows "Page Not Found" behind the
+                 import. Opened files go through the recetarios/open channel. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- "Open with" for the app's files (.recetarios, .libro, .receta),
+                 which have no registered MIME type. Each file manager and mail
+                 app reports them differently (Files by Google matches neither
+                 generic binary nor ZIP), so the app accepts any type, or none,
+                 and finds out what a file is from its content (app-platform:
+                 "Open files from other Android apps"). singleTask above makes
+                 such a hand-over reuse the one running activity (onNewIntent),
+                 never start a second one on the same database. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

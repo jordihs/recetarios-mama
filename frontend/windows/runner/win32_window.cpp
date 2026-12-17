@@ -16,7 +16,9 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+// Unique, so a second launch finds this app's window and no other Flutter
+// app's (main.cpp: kAppWindowClass, keep in sync).
+constexpr const wchar_t kWindowClassName[] = L"RECETARIOS_MAMA_WINDOW";
 
 /// Registry key for app theme preference.
 ///

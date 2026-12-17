@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -37,16 +38,60 @@ import java.io.IOException
  *   document, a buffer at a time, into `cacheDir/import/` and returns that
  *   path, or null if cancelled. Unlike file_selector, it never holds the whole
  *   file in memory (a 150 MB library would exceed the app's heap).
+ *
+ * Also hosts the `recetarios/open` channel: files opened with the app from
+ * other apps ("Open with", an `ACTION_VIEW` intent) are queued as URIs.
+ * - native → Dart `pending`: something new is queued.
+ * - `take()`: returns and clears the queued URIs.
+ * - `copy(uri)`: copies one into `cacheDir/import/` like `openDocument` and
+ *   returns the path.
  */
 class MainActivity : FlutterActivity() {
     private var pendingOpen: MethodChannel.Result? = null
     private var pendingCreate: MethodChannel.Result? = null
     private var pendingSave: Triple<String, String, MethodChannel.Result>? = null
+    private val openedUris = mutableListOf<String>()
+    private var openChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler(::onCall)
+        openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OPEN_CHANNEL).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "take" -> {
+                        result.success(ArrayList(openedUris))
+                        openedUris.clear()
+                    }
+                    "copy" -> inBackground(result, ERROR_IO) {
+                        copyToCache(Uri.parse(call.argument<String>("uri")!!))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ opened files
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Not on a recreation: that intent was handled already.
+        if (savedInstanceState == null) queueOpened(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        queueOpened(intent)
+    }
+
+    private fun queueOpened(intent: Intent?) {
+        val uri = intent?.data
+        if (intent?.action != Intent.ACTION_VIEW || uri == null) return
+        openedUris.add(uri.toString())
+        openChannel?.invokeMethod("pending", null)
     }
 
     private fun onCall(call: MethodCall, result: MethodChannel.Result) {
@@ -278,6 +323,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CHANNEL = "recetarios/export"
+        private const val OPEN_CHANNEL = "recetarios/open"
         private const val REQUEST_CREATE = 0x7265
         private const val REQUEST_PERMISSION = 0x7266
         private const val REQUEST_OPEN = 0x7267

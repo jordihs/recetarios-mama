@@ -9,6 +9,7 @@ import 'backup_pdf_search_journeys.dart' as backup_pdf_search;
 import 'favorites_journeys.dart' as favorites;
 import 'item_files_journeys.dart' as item_files;
 import 'library_journeys.dart' as library_structure;
+import 'opened_files_journeys.dart' as opened_files;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -16,4 +17,5 @@ void main() {
   favorites.main();
   backup_pdf_search.main();
   item_files.main();
+  opened_files.main();
 }

@@ -466,6 +466,18 @@ abstract class AppLocalizations {
   /// **'Importando libro…'**
   String get importingBook;
 
+  /// No description provided for @openingFile.
+  ///
+  /// In es, this message translates to:
+  /// **'Abriendo archivo…'**
+  String get openingFile;
+
+  /// No description provided for @fileNotRecognised.
+  ///
+  /// In es, this message translates to:
+  /// **'El archivo no es de Recetarios de Mamá.'**
+  String get fileNotRecognised;
+
   /// No description provided for @exportBookFile.
   ///
   /// In es, this message translates to:

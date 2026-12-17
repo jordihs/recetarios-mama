@@ -48,13 +48,16 @@ Future<void> importLibraryFlow(BuildContext context, WidgetRef ref) async {
   final path = await platform.pickFilePath(const [_archiveTypeGroup]);
   if (path == null) return;
   try {
-    if (context.mounted) await _confirmAndRestore(context, ref, path);
+    if (context.mounted) await restoreLibraryFromPath(context, ref, path);
   } finally {
     await platform.deletePickedCopy(path);
   }
 }
 
-Future<void> _confirmAndRestore(BuildContext context, WidgetRef ref, String path) async {
+/// The part of [importLibraryFlow] after the file is picked: asks to confirm,
+/// then replaces the library with the archive at [path]. Returns whether the
+/// library was replaced. Also used for files opened from the OS.
+Future<bool> restoreLibraryFromPath(BuildContext context, WidgetRef ref, String path) async {
   final l10n = AppLocalizations.of(context)!;
 
   final confirmed = await showDialog<bool>(
@@ -74,7 +77,7 @@ Future<void> _confirmAndRestore(BuildContext context, WidgetRef ref, String path
       ],
     ),
   );
-  if (confirmed != true || !context.mounted) return;
+  if (confirmed != true || !context.mounted) return false;
 
   try {
     await showImportProgress(
@@ -87,6 +90,7 @@ Future<void> _confirmAndRestore(BuildContext context, WidgetRef ref, String path
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l10n.importLibraryDone)));
     }
+    return true;
   } on ArchiveException catch (e) {
     if (context.mounted) {
       await showDialog<void>(
@@ -108,4 +112,5 @@ Future<void> _confirmAndRestore(BuildContext context, WidgetRef ref, String path
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
   }
+  return false;
 }

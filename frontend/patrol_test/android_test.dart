@@ -42,6 +42,12 @@ class _RecordOpen implements PlatformServices {
   Future<String?> pickDirectory() => _real.pickDirectory();
   @override
   Future<void> openInOs(String path) async => opened.add(path);
+  @override
+  Stream<void> get openedFiles => _real.openedFiles;
+  @override
+  Future<List<String>> takeOpenedFiles() => _real.takeOpenedFiles();
+  @override
+  Future<String> localCopyOfOpened(String item) => _real.localCopyOfOpened(item);
 }
 
 void main() {

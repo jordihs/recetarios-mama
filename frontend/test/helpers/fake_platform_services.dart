@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 
@@ -60,4 +62,34 @@ class FakePlatformServices implements PlatformServices {
 
   @override
   Future<void> openInOs(String path) async => openedPaths.add(path);
+
+  final _opened = StreamController<void>.broadcast();
+
+  /// Items opened from the OS, not yet taken by the app.
+  final List<String> openedQueue = [];
+
+  /// Items the app asked to copy locally, in order.
+  final List<String> copiedOpened = [];
+
+  /// Acts as if the OS handed [items] to the app (double-click, "Open with").
+  void deliverOpened(List<String> items) {
+    openedQueue.addAll(items);
+    _opened.add(null);
+  }
+
+  @override
+  Stream<void> get openedFiles => _opened.stream;
+
+  @override
+  Future<List<String>> takeOpenedFiles() async {
+    final items = List<String>.of(openedQueue);
+    openedQueue.clear();
+    return items;
+  }
+
+  @override
+  Future<String> localCopyOfOpened(String item) async {
+    copiedOpened.add(item);
+    return item;
+  }
 }

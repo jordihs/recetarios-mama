@@ -41,7 +41,9 @@ if ($BuildInstaller) {
     Write-Host "[3/3] Compilando instalador con Inno Setup..."
     $iscc = @(
         'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
-        'C:\Program Files\Inno Setup 6\ISCC.exe'
+        'C:\Program Files\Inno Setup 6\ISCC.exe',
+        # Instalación por usuario (p. ej. con winget).
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
     if (-not $iscc) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -52,6 +53,19 @@ abstract class PlatformServices {
 
   /// Asks the OS to open [path] with its default application.
   Future<void> openInOs(String path);
+
+  /// Fires when files opened from the OS (double-click on Windows, "Open
+  /// with" on Android) are waiting in [takeOpenedFiles].
+  Stream<void> get openedFiles;
+
+  /// Returns and forgets the files opened from the OS so far: paths on
+  /// Windows, content URIs on Android; empty elsewhere.
+  Future<List<String>> takeOpenedFiles();
+
+  /// A readable local path for an item from [takeOpenedFiles]: the path
+  /// itself on Windows; on Android a copy in the app cache, made a buffer at
+  /// a time (delete it with [deletePickedCopy]).
+  Future<String> localCopyOfOpened(String item);
 }
 
 /// Android could not save an export to the shared Documents folder (no save
@@ -137,6 +151,13 @@ class _OsPlatformServices implements PlatformServices {
 
   final _android = AndroidExportSaver();
 
+  /// Files opened from the OS (runner `FlutterWindow` on Windows,
+  /// `MainActivity` on Android): the native side queues them and signals
+  /// `pending`; `take` returns the queue, `copy` (Android) copies a URI.
+  static const _openChannel = MethodChannel('recetarios/open');
+  static bool get _opensFiles => Platform.isWindows || Platform.isAndroid;
+  StreamController<void>? _opened;
+
   @override
   Future<Uint8List?> pickFileBytes(List<XTypeGroup> types) async {
     final file = await openFile(acceptedTypeGroups: types);
@@ -176,5 +197,36 @@ class _OsPlatformServices implements PlatformServices {
   @override
   Future<void> openInOs(String path) async {
     await OpenFilex.open(path);
+  }
+
+  @override
+  Stream<void> get openedFiles {
+    if (_opened == null) {
+      _opened = StreamController<void>.broadcast();
+      if (_opensFiles) {
+        _openChannel.setMethodCallHandler((call) async {
+          if (call.method == 'pending') _opened!.add(null);
+        });
+      }
+    }
+    return _opened!.stream;
+  }
+
+  @override
+  Future<List<String>> takeOpenedFiles() async {
+    if (!_opensFiles) return const [];
+    try {
+      return await _openChannel.invokeListMethod<String>('take') ?? const [];
+    } on MissingPluginException {
+      return const [];
+    }
+  }
+
+  @override
+  Future<String> localCopyOfOpened(String item) async {
+    if (!Platform.isAndroid) return item;
+    final path = await _openChannel.invokeMethod<String>('copy', {'uri': item});
+    if (path == null) throw const FileSystemException('No se ha podido leer el archivo');
+    return path;
   }
 }

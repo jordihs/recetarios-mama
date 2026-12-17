@@ -137,9 +137,11 @@ Future<void> _withPickedFile(XTypeGroup type, Future<void> Function(String path)
 }
 
 Future<void> importBookFileFlow(BuildContext context, WidgetRef ref) =>
-    _withPickedFile(_bookType, (path) => _importBookFile(context, ref, path));
+    _withPickedFile(_bookType, (path) => importBookFromPath(context, ref, path));
 
-Future<void> _importBookFile(BuildContext context, WidgetRef ref, String path) async {
+/// The part of [importBookFileFlow] after the file is picked. Also used for
+/// files opened from the OS.
+Future<void> importBookFromPath(BuildContext context, WidgetRef ref, String path) async {
   if (!context.mounted) return;
   final l10n = AppLocalizations.of(context)!;
   final files = ref.read(itemFileServiceProvider);
@@ -192,11 +194,12 @@ Future<List<ChapterOption>> _chapterOptions(WidgetRef ref, String bookId) async 
 
 Future<void> importRecipeFileFlow(BuildContext context, WidgetRef ref) =>
     _withPickedFile(_recipeType, (path) async {
-      if (context.mounted) await _importRecipePath(context, ref, path);
+      if (context.mounted) await importRecipeFromPath(context, ref, path);
     });
 
-/// The part of [importRecipeFileFlow] after the file is picked.
-Future<void> _importRecipePath(BuildContext context, WidgetRef ref, String path) async {
+/// The part of [importRecipeFileFlow] after the file is picked. Also used
+/// for files opened from the OS.
+Future<void> importRecipeFromPath(BuildContext context, WidgetRef ref, String path) async {
   final l10n = AppLocalizations.of(context)!;
   final files = ref.read(itemFileServiceProvider);
   try {

@@ -68,6 +68,8 @@
   "importLibraryDone": "Biblioteca importada correctamente",
   "importingLibrary": "Importando biblioteca…",
   "importingBook": "Importando libro…",
+  "openingFile": "Abriendo archivo…",
+  "fileNotRecognised": "El archivo no es de Recetarios de Mamá.",
   "exportBookFile": "Exportar libro (.libro)",
   "exportRecipeFile": "Exportar receta",
   "importBookFile": "Importar libro",
